@@ -1,9 +1,10 @@
 // ==UserScript==
-// @name         doda スカウト文章自動生成 v11.5
+// @name         doda スカウト文章自動生成 v12.0
 // @namespace    http://tampermonkey.net/
-// @version      11.5
+// @version      12.0
 // @description  dodaダイレクトのスカウト文章（件名・スカウト理由・本文）をスプレッドシート＋GAS＋Geminiで自動生成し、送信フォームへ自動挿入する。変更履歴はファイル末尾を参照。
 // @match        *://*.doda.jp/*
+// @exclude      *://auth-connect.doda.jp/*
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -18,7 +19,7 @@
   'use strict';
 
   // v10.0: 画面表示用のバージョン。@version と揃えてここだけ更新すれば全表示に反映される。
-  const SCRIPT_VERSION = '11.5';
+  const SCRIPT_VERSION = '12.0';
 
   // v10.3 クライアント選択プルダウンの視認性改善。
   // 会社ごとに optgroup でまとめ、選択肢の文字を大きくする。
@@ -153,11 +154,15 @@
     try { u = (GM_getValue(GAS_URL_KEY, '') || '').trim(); } catch (e) {}
     if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) return u;
     // GitHub配信のためURLはコードに書かない。端末ごとに初回だけ入力して保存する
+    // v12.0: ログイン画面では聞かない。キャンセルした場合はこのタブでは再表示しない
+    if (/^auth-connect\./.test(location.hostname)) return GAS_URL_DEFAULT;
+    try { if (sessionStorage.getItem('doda_gas_url_skip') === '1') return GAS_URL_DEFAULT; } catch (e) {}
     const input = (prompt('GASウェブアプリのURLを貼り付けてください（末尾が /exec のもの）\nこの端末で初回だけ必要です') || '').trim();
     if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(input)) {
       try { GM_setValue(GAS_URL_KEY, input); } catch (e) {}
       return input;
     }
+    try { sessionStorage.setItem('doda_gas_url_skip', '1'); } catch (e) {}
     return GAS_URL_DEFAULT;
   }
   const CACHE_KEY = 'doda_templates_cache_v10'; // v10: 行ごとのエリア列（J列）対応・構造変更で再取得強制
@@ -3691,6 +3696,7 @@ ${resume}`,
  *      「①Cookieなし → ②Cookieあり → ③Cookieあり再試行」の3段階に変更し、失敗時は
  *      その理由（HTTPステータス／HTML応答／タイムアウト）をパネルの警告に表示する。
  *      キャッシュ回避のためURLにタイムスタンプを付与。
+ * v12.0 ログイン画面（auth-connect.doda.jp）でGAS URLの入力ダイアログが出ないよう除外。キャンセル後は同じタブで再表示しない。
  * v9.0 生成POSTのtimeoutを30秒→120秒へ延長。生成中は経過秒数を表示。
  * v8.9 ✉ボタンのテンプレート読込待ちに約8秒の上限を設定（無反応に見える問題の解消）。
  * v8.8 スプレッドシート未取得（内蔵データ）の状態では生成を中止するガードを追加
