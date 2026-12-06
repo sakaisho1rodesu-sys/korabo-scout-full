@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v8.8
+// @name         【Chrome用】スカウト統合ツール v9.1
 // @namespace    co-llabo.scout-all
-// @version      8.8.0
+// @version      9.1.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -937,7 +937,7 @@ window.__SF_EN_BY_TOOL__ = true;
     + '<span id="sfHeadLab" title="'+ADP.label+' ／ v'+VER+'" style="margin-left:8px;font-size:10px;opacity:.9;flex:none">'+ADP.label+'</span>'
     + '<span id="sfHeadCount" title="絞り込みの結果／この画面の人数" style="margin-left:auto;flex:none;font-size:11px;font-weight:bold;background:rgba(255,255,255,.22);padding:1px 9px;border-radius:10px;white-space:nowrap">—</span>'
     + '<span id="sfOff" title="この画面だけ絞り込みを止めて、全員を表示に戻します" style="cursor:pointer;flex:none;margin-left:6px;padding:1px 9px;border-radius:9px;background:rgba(255,255,255,.28);font-size:11px">解除</span>'
-    + '<span id="sfMin" title="小さくする" style="cursor:pointer;padding:0 7px;font-size:15px">−</span>'
+    + '<span id="sfMin" title="小さくする" style="cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px">−</span>'
     + '<span id="sfClose" title="閉じる（絞り込みはそのまま続きます）" style="cursor:pointer;padding:0 5px;font-size:15px">×</span></div>'
 
     + '<div id="sfBody" style="padding:10px">'
@@ -1161,7 +1161,17 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.style.display=open?'block':'none';
     chip.style.display=open?'none':'flex';
     var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin');
-    if(b){ var mini=wantMin(); b.style.display=mini?'none':'block'; if(m) m.textContent=mini?'＋':'−'; }
+    if(b){ applyMini(wantMin()); }
+  }
+  /* v8.9: 最小化中は小さな丸いアイコンだけにする（ページのボタンにかぶらないように） */
+  function applyMini(mini){
+    var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin'), h=panel.querySelector('#sfHead');
+    if(b) b.style.display=mini?'none':'block';
+    if(h){ Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
+    panel.style.width=mini?'auto':'452px'; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
+    if(m){ m.textContent=mini?'絞':'−'; m.title=mini?'パネルを開く':'小さくする';
+      m.style.cssText=mini?'cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1'
+                          :'cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px'; }
   }
   syncVisible(false);
 
@@ -1311,7 +1321,8 @@ window.__SF_EN_BY_TOOL__ = true;
     VIEW.forEach(function(r){
       var sh=(ADP.hasSalary && c.salMax>=0 && (r.sal==null || r.sal<0))?'年収の記載なし':'';
       var fh=(c.useFor && r.hint)?r.hint:'';
-      r.flag=!!(fh||sh); r.flagTxt=fh||sh; r.flagKind=fh?'foreign':(sh?'salary':''); /* v8.6: 種類で色分け */
+      var xh=(c.sex!=='指定なし' && !r.sex)?'性別の記載なし':''; /* v9.0: 性別が空の人はチェックしない */
+      r.flag=!!(fh||xh||sh); r.flagTxt=fh||xh||sh; r.flagKind=fh?'foreign':(xh?'sex':(sh?'salary':'')); /* v8.6: 種類で色分け */
     });
 
     /* 画面側も条件外を隠す。隠す行にチェックが付いていたら外す */
@@ -1550,10 +1561,15 @@ window.__SF_EN_BY_TOOL__ = true;
   q('#sfMin').onclick=function(){
     var b=q('#sfBody');
     var on=(b.style.display==='none');   /* いま小さい状態なら開く */
-    b.style.display=on?'block':'none';
-    this.textContent=on?'−':'＋';
+    applyMini(!on);
     setWantMin(!on);
   };
+  /* v8.9: 下側にも大きめの最小化ボタン（iPadで押しやすく） */
+  (function(){
+    var mb=el('button','display:block;width:100%;margin-top:10px;padding:12px 0;font-size:15px;font-weight:bold;color:#fff;background:'+ADP.color+';border:none;border-radius:6px;cursor:pointer','− 最小化する');
+    mb.onclick=function(){ var b=q('#sfBody'); if(b.style.display!=='none') q('#sfMin').click(); panel.scrollTop=0; };
+    q('#sfBody').appendChild(mb);
+  })();
   q('#sfOff').onclick=function(){ pauseHere(true); };
   q('#sfClose').onclick=function(){
     setWantOpen(false);
@@ -1968,6 +1984,7 @@ window.__SF_EN_BY_TOOL__ = true;
           seen[r.id]=1;
           r.hint=judge(r);
           r.flag=(c.useFor && !!r.hint);
+          if(c.sex!=='指定なし' && !r.sex){ r.flag=true; r.hint=r.hint||'性別の記載なし'; }
           r.page=pageNo;
           r.exp=expOf(r.text); r.job=jobOf(r.text); r.city=cityOf(r.text)||r.addr;
           delete r.text;
@@ -2562,8 +2579,8 @@ window.__SF_EN_BY_TOOL__ = true;
     var tt=document.getElementById('ensbaTitle'); if(tt) tt.style.display = v ? 'none' : '';
     var cb=document.getElementById('ensbaCloseBtn'); if(cb) cb.style.display = v ? 'none' : '';
     var hd=document.getElementById('ensbaHead'); if(hd) hd.style.padding = v ? '0' : '8px 10px';
-    if(btn){ btn.style.width = v ? '36px' : ''; btn.style.height = v ? '36px' : ''; btn.style.display='flex'; btn.style.alignItems='center'; btn.style.justifyContent='center';
-      btn.style.padding = v ? '0' : '2px 8px'; btn.style.background = v ? 'transparent' : 'rgba(255,255,255,.25)'; btn.style.fontSize = v ? '14px' : '16px';
+    if(btn){ btn.style.width = v ? '24px' : ''; btn.style.height = v ? '24px' : ''; btn.style.display='flex'; btn.style.alignItems='center'; btn.style.justifyContent='center';
+      btn.style.padding = v ? '0' : '2px 8px'; btn.style.background = v ? 'transparent' : 'rgba(255,255,255,.25)'; btn.style.fontSize = v ? '11px' : '16px';
       btn.textContent = v ? 'エ' : '―'; btn.title = v ? 'パネルを開く' : '最小化'; }
     saveMin(v);
     setTimeout(fitInView, 0);
@@ -2879,7 +2896,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v8.8');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v9.1');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -5598,7 +5615,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v8.8｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v9.1｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
