@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.1
+// @name         【Chrome用】スカウト統合ツール v9.2
 // @namespace    co-llabo.scout-all
-// @version      9.1.0
+// @version      9.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -928,7 +928,7 @@ window.__SF_EN_BY_TOOL__ = true;
   function loadPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}'); }catch(e){ return {}; } }
   function savePresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
 
-  panel=el('div','position:fixed;top:60px;right:14px;width:452px;max-height:calc(100vh - 76px);overflow-y:auto;z-index:2147483646;background:#fff;border:2px solid '+ADP.color+';border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-family:sans-serif;font-size:12px;color:#333;line-height:1.5');
+  panel=el('div','position:fixed;top:60px;right:14px;width:580px;max-width:96vw;max-height:calc(100vh - 76px);overflow-y:auto;z-index:2147483646;background:#fff;border:2px solid '+ADP.color+';border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-family:sans-serif;font-size:12px;color:#333;line-height:1.5');
   panel.id='scoutFilterPanel';
   panel.innerHTML=
       '<div id="sfHead" style="background:'+ADP.color+';color:#fff;padding:8px 10px;border-radius:5px 5px 0 0;display:flex;flex-wrap:nowrap;white-space:nowrap;align-items:center;cursor:move;position:sticky;top:0;z-index:2">'
@@ -995,7 +995,7 @@ window.__SF_EN_BY_TOOL__ = true;
     + '</div></div>'
 
     /* 一覧 */
-    + '<div style="display:grid;grid-template-columns:28px 1fr 34px 34px 46px 1.2fr;background:#ecf0f1;padding:4px 6px;font-weight:bold;color:#556;font-size:10px;margin-top:9px">'
+    + '<div style="display:grid;grid-template-columns:28px 1fr 34px 34px 40px 2.2fr;background:#ecf0f1;padding:4px 6px;font-weight:bold;color:#556;font-size:10px;margin-top:9px">'
     + '<span>#</span><span>会員No／居住地</span><span>年齢</span><span>性別</span><span>'+ADP.col5.head+'</span><span>判定</span></div>'
     + '<div id="sfList" style="max-height:360px;overflow:auto;border:1px solid #eee"><div style="padding:16px;color:#999;text-align:center;font-size:11px">STEP2 の「このページで絞り込み」を押してください</div></div>'
 
@@ -1168,7 +1168,7 @@ window.__SF_EN_BY_TOOL__ = true;
     var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin'), h=panel.querySelector('#sfHead');
     if(b) b.style.display=mini?'none':'block';
     if(h){ Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
-    panel.style.width=mini?'auto':'452px'; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
+    panel.style.width=mini?'auto':'580px'; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
     if(m){ m.textContent=mini?'絞':'−'; m.title=mini?'パネルを開く':'小さくする';
       m.style.cssText=mini?'cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1'
                           :'cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px'; }
@@ -1340,13 +1340,13 @@ window.__SF_EN_BY_TOOL__ = true;
       var on=isChecked(r);
       var bg=on?'#eaf3fb':(r.flag?'#fff3ea':(i%2?'#fafbfc':'#fff'));
       var c5=ADP.col5.get(r);
-      return '<div class="sfRow" data-i="'+i+'" style="display:grid;grid-template-columns:28px 1fr 34px 34px 46px 1.2fr;padding:4px 6px;border-bottom:1px solid #eee;align-items:center;font-size:11px;cursor:pointer;user-select:none;-webkit-user-select:none;background:'+bg+(on?';box-shadow:inset 3px 0 0 #0b6cbf':'')+'">'
+      return '<div class="sfRow" data-i="'+i+'" style="display:grid;grid-template-columns:28px 1fr 34px 34px 40px 2.2fr;padding:4px 6px;border-bottom:1px solid #eee;align-items:center;font-size:11px;cursor:pointer;user-select:none;-webkit-user-select:none;background:'+bg+(on?';box-shadow:inset 3px 0 0 #0b6cbf':'')+'">'
         +'<span style="color:#aaa">'+(i+1)+'</span>'
         +'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(r.id||'-')+'　'+(r.addr||'')+'</span>'
         +'<span style="text-align:center">'+((r.age==null||r.age<0)?'-':r.age)+'</span>'
         +'<span style="text-align:center">'+(r.sex||'-')+'</span>'
         +'<span style="text-align:center;color:'+(c5.color||'#555')+'">'+(c5.text||'-')+'</span>'
-        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="padding:1px 6px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:12px;cursor:pointer">要確認: '+(r.flagTxt||r.hint)+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
+        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:13px;font-weight:bold;cursor:pointer">要確認: '+(r.flagTxt||r.hint)+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
         +'</div>';
     }).join('') || '<div style="padding:16px;color:#999;text-align:center;font-size:11px">条件に合う人がいません</div>';
 
@@ -2896,7 +2896,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v9.1');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v9.2');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -5615,7 +5615,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v9.1｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v9.2｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
