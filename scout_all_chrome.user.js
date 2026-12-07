@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.4
+// @name         【Chrome用】スカウト統合ツール v9.5
 // @namespace    co-llabo.scout-all
-// @version      9.4.0
+// @version      9.5.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -5672,4 +5672,52 @@ window.__SF_EN_BY_TOOL__ = true;
     loadTemplates(applyTplOpts);
   }
   boot();
+})();
+/* ===== v9.5: dodaダイレクト「送ったスカウトを確認する」画面のレポート用CSV ===== */
+(function(){
+  if(!/assist\.doda\.jp\/DodaAssistR\/Direct\/ScoutStatusList/.test(location.href)) return;
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const CARD='[id^=scoutTargetInfoCard_]';
+  const firstId=()=>document.querySelector(CARD)?.id||'';
+  function parse(R){
+    document.querySelectorAll(CARD).forEach(c=>{
+      const id=c.id.split('_')[1]; const t=c.innerText||''; const g=re=>(t.match(re)||[])[1]||'';
+      const st={}; c.querySelectorAll('[class*=jss]').forEach(e=>{const k=(e.innerText||'').trim(); if(/^(気になる登録|スカウト未読|スカウト閲覧|求人閲覧|応募)$/.test(k)&&!e.children.length) st[k]=e.classList.contains('selected');});
+      R[id]={会員No:id,職種:(t.split('\n')[2]||'').trim(),年齢:g(/／(\d+)歳/),性別:g(/\d+歳 ([男女])/),都道府県:g(/\n([^\n／]+?)／[\d,]+万円/),年収:g(/／([\d,]+)万円/).replace(/,/g,''),
+        最終ログイン:g(/最終ログイン日：([\d\/]+)/),件名:g(/件名\n(.+)/),求人:g(/求人\n(.+)/),送信日時:g(/送信日時\n(.+)/),
+        スカウト閲覧:st['スカウト閲覧']?1:0,求人閲覧:st['求人閲覧']?1:0,気になる登録:st['気になる登録']?1:0,応募:st['応募']?1:0};
+    });
+  }
+  async function run(btn){
+    const R={}; let page=0;
+    while(true){
+      for(let k=0;k<20&&!document.querySelector(CARD);k++) await sleep(500);
+      await sleep(800); parse(R); page++;
+      btn.textContent='読み取り中… '+Object.keys(R).length+'人（'+page+'ページ）';
+      const nx=[...document.querySelectorAll('button,a,span')].find(e=>(e.innerText||'').trim()==='次へ');
+      const box=nx&&(nx.closest('button')||nx);
+      if(!box||box.disabled||box.closest('[disabled],.Mui-disabled')||page>200) break;
+      const f=firstId(); box.click();
+      let ch=false; for(let k=0;k<40;k++){await sleep(400); if(firstId()&&firstId()!==f){ch=true;break;}}
+      if(!ch) break;
+    }
+    const rows=Object.values(R); if(!rows.length){btn.textContent='📊 送信状況CSV'; return;}
+    const head=Object.keys(rows[0]); const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const csv='﻿'+[head.map(esc).join(','),...rows.map(r=>head.map(h=>esc(r[h])).join(','))].join('\r\n');
+    const co=(document.body.innerText.match(/\n([^\n]*株式会社[^\n]*)\n/)||[])[1]||'doda';
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download='doda送信状況_'+co.trim()+'_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+    const n=rows.length,s=k=>rows.filter(r=>r[k]).length,p=k=>(s(k)/n*100).toFixed(1)+'%';
+    btn.textContent='✅ '+n+'人 閲覧'+p('スカウト閲覧')+' 求人閲覧'+p('求人閲覧')+' 応募'+s('応募')+'人（'+p('応募')+'）';
+    btn.dataset.done='1';
+  }
+  function mount(){
+    if(document.getElementById('sf-doda-csv')) return;
+    const b=document.createElement('button'); b.id='sf-doda-csv'; b.textContent='📊 送信状況CSV';
+    b.title='全ページを読み取り、レポート用CSVをダウンロードします（1ページ目から開始）';
+    b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:99999;padding:10px 14px;border:0;border-radius:8px;background:#005bac;color:#fff;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer';
+    b.onclick=()=>{ if(b.dataset.busy) return; b.dataset.busy='1'; run(b).finally(()=>{delete b.dataset.busy;}); };
+    document.body.appendChild(b);
+  }
+  setInterval(mount,1500);
 })();
