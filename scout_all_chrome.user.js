@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.2
+// @name         【Chrome用】スカウト統合ツール v9.3
 // @namespace    co-llabo.scout-all
-// @version      9.2.0
+// @version      9.3.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -988,8 +988,8 @@ window.__SF_EN_BY_TOOL__ = true;
     + '<div style="padding:9px;background:#f2faf6;border:1px solid #c4e6d5;border-radius:5px;margin-top:8px">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:11px;font-weight:bold;color:#12463a">STEP3　上から選ぶ</span><span id="sfSel" style="font-weight:bold;color:#333;font-size:12px">チェック 0名</span></div>'
     + '<div style="display:flex;gap:4px;align-items:center;flex-wrap:nowrap;white-space:nowrap">'
-    + '<span style="font-size:11px;color:#555">上から <input type="number" id="sfTopN" value="30" style="width:50px;padding:3px"> 件</span>'
-    + '<button id="sfTop" style="padding:5px 8px;font-size:11px;background:#0b8a5b;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer">この件数にチェック</button>'
+    + '<span style="font-size:11px;color:#555">上から <input type="number" id="sfTopN" value="" style="width:50px;padding:3px"> 件</span>'
+    + '<button id="sfTop" style="padding:5px 8px;font-size:11px;background:#0b8a5b;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer">一括チェック</button>'
     + '<button id="sfAll" style="padding:5px 8px;font-size:11px;cursor:pointer;border:1px solid #0b8a5b;background:#fff;color:#0b8a5b;border-radius:4px">表示中の全員</button>'
     + '<button id="sfClr" style="padding:5px 8px;font-size:11px;cursor:pointer">チェックを外す</button>'
     + '</div></div>'
@@ -1430,7 +1430,7 @@ window.__SF_EN_BY_TOOL__ = true;
     if(!scan()){ log('この画面に候補者の一覧が見つかりませんでした','#c0392b'); return; }
     render();
     if(!VIEW.length){ log('条件に合う人がいません','#c0392b'); return; }
-    var want=parseInt(q('#sfTopN').value,10); if(isNaN(want)||want<1) want=30;
+    var want=parseInt(q('#sfTopN').value,10); if(isNaN(want)||want<1) want=VIEW.length;
     var targets=[], skip=0;
     for(var i=0;i<VIEW.length && targets.length<want;i++){
       var r=VIEW[i];
@@ -1483,6 +1483,17 @@ window.__SF_EN_BY_TOOL__ = true;
     log('この画面のチェックをすべて外しました（画面のチェック '+pageChecked()+'名）');
   };
 
+  /* v9.3: 「上から◯件」は絞り込み後にチェックできる人数を自動で入れる（手で変えたらその値を優先） */
+  function autoTopN(){
+    try{
+      var inp=q('#sfTopN'), btn=q('#sfTop'); if(!inp) return;
+      var n=(VIEW||[]).filter(function(r){ return !(r.flag && r.flagKind!=='salary'); }).length;
+      if(!inp.dataset.manual && document.activeElement!==inp) inp.value=n||'';
+      if(btn) btn.textContent='一括チェック（'+(inp.value||0)+'名）';
+    }catch(e){}
+  }
+  var _renderOrig=render; render=function(){ var r=_renderOrig.apply(this, arguments); autoTopN(); return r; };
+  q('#sfTopN').addEventListener('input', function(){ this.dataset.manual='1'; var b=q('#sfTop'); if(b) b.textContent='一括チェック（'+(this.value||0)+'名）'; });
   ['#sfLo','#sfHi','#sfNg','#sfTopN','#sfScout','#sfSal'].forEach(function(sel){
     var e=q(sel); if(!e) return;
     e.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); LIST.length?render():doRun(); } };
@@ -2670,6 +2681,8 @@ window.__SF_EN_BY_TOOL__ = true;
      下段に同じ数字を再掲していたのをやめ、1箇所だけにした。
      手動でチェックを外せばこの数字がそのまま減るので、実数はここで確認できる。 */
   function updateCount(){
+    /* v9.3: 「上から◯件」は絞り込み後にこのページで表示されている人数を自動で入れる（手で変えたらその値を優先） */
+    try{ if(numIn && !numIn.dataset.manual && document.activeElement!==numIn){ var _n=sendRows().length; if(_n) numIn.value=_n; } }catch(e){}
     var el=document.getElementById('ensbaCount');
     if(!el) return;
     var sel=checkedRows().length;
@@ -2896,7 +2909,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v9.2');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v9.3');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3049,6 +3062,7 @@ window.__SF_EN_BY_TOOL__ = true;
       r2.appendChild(el('span','font-weight:bold','上から'));
       numIn=el('input','width:60px;padding:3px;text-align:center'); numIn.type='number'; numIn.min='1'; numIn.value='30';
       numIn.addEventListener('input', saveLast);
+      numIn.addEventListener('input', function(){ numIn.dataset.manual='1'; });
       numIn.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); checkTopN(parseInt(numIn.value,10)||0); saveLast(); } });
       numIn.addEventListener('change', function(){ checkTopN(parseInt(numIn.value,10)||0); saveLast(); });
       numIn.title='数字を入力して Enter で適用されます';
@@ -5615,7 +5629,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v9.2｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v9.3｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
