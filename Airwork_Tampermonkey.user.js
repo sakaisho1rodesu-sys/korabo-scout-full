@@ -1,0 +1,671 @@
+// ==UserScript==
+// @name         Airwork → Google Sheets 自動転記 v5.1
+// @namespace    https://korabo.jp/airwork
+// @version      5.1
+// @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
+// @author       Korabo
+// @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_report.user.js
+// @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_report.user.js
+// @match        https://recruitment-management.airwork.jp/*
+// @match        https://recruit.airwork.jp/*
+// @match        https://ats.rct.airwork.net/*
+// @noframes
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @connect      script.google.com
+// @connect      script.googleusercontent.com
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  // 接続先は公開リポジトリに載せないため、初回だけ入力して Tampermonkey に保存する
+  function cfg(key, label, ok) {
+    var v = '';
+    try { v = GM_getValue(key, ''); } catch (e) {}
+    if (v) return v;
+    v = (window.prompt(label) || '').trim();
+    if (ok(v)) { try { GM_setValue(key, v); } catch (e) {} return v; }
+    return '';
+  }
+  var GAS_WEB_API_URL = cfg('airwork_cfg_gas', 'Airwork 自動転記：GAS ウェブアプリの URL を貼り付けてください（初回のみ）', function (v) { return /^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(v); });
+  // 保存完了後に開くスプレッドシート
+  var SHEET_URL = cfg('airwork_cfg_sheet', 'Airwork 自動転記：スプレッドシートの URL を貼り付けてください（初回のみ）', function (v) { return /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[^\s]+$/.test(v); });
+  var MIN_KEY = 'airwork_panel_min';
+  var AUTO_KEY = 'airwork_auto_on';
+  var AUTO_AT = 'airwork_auto_at_';
+  var AUTO_MIN_MS = 10 * 60 * 1000; // 同じ広告を自動保存する最短の間隔
+  // 社名は、ページ右上の会社名から自動で判定する（「株式会社」などは外す）。
+  // 判定できないページだけ、ここに書いた社名がページ内にあれば使う（通常は空のままでよい）。
+  var CLIENT_MAPPING = {};
+  var PANEL_ID = 'airwork-gs-panel';
+  var Q_KEY = 'airwork_bulk_queue';
+  var DATE_RE = /^\d{4}\/\d{2}\/\d{2}$/;
+  var AD_RE = /\[広告番号[：:]\s*(\d+)\]/;
+
+  var busy = false;
+  var lastResult = null; // { adNo, ok, text }
+
+  /* ---------- 読み取り ---------- */
+
+  function toNum(s) {
+    var m = String(s == null ? '' : s).replace(/[,¥\s]/g, '').match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : 0;
+  }
+
+  function todayLocal() {
+    var d = new Date();
+    return d.getFullYear() + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function nowHM() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
+  // 「株式会社煌信設備」「重谷建設株式会社」→「煌信設備」「重谷建設」
+  function normCompany(raw) {
+    var n = String(raw || '').replace(/[\s\u3000▼▲▽△▾▴⌄∨]+/g, '')
+      .replace(/株式会社|有限会社|合同会社|合資会社|一般社団法人|（株）|\(株\)|㈱/g, '');
+    return n;
+  }
+
+  // ページ右上のアカウントメニューの手前に出ている会社名を読む
+  function extractCompanyName() {
+    var raw = '';
+    try {
+      var cn = document.querySelector('[class*="companyName"]');
+      if (cn) raw = cn.textContent;
+    } catch (e) {}
+    var m = raw ? null : document.body.innerText.match(/(?:^|\n)[ \t]*([^\n]{2,40}?)[ \t]*\n[ \t]*アカウントメニューを開く/);
+    if (m) raw = m[1];
+    if (!raw) {
+      try {
+        var el = document.querySelector('[aria-label*="アカウントメニュー"]');
+        var box = el && el.parentElement ? el.parentElement.innerText : '';
+        var ls = String(box).split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && !/アカウントメニュー/.test(x); });
+        raw = ls[0] || '';
+      } catch (e) {}
+    }
+    var name = normCompany(raw);
+    if (name && name.length >= 2 && name.length <= 30 && !/AirWork|採用管理|ホーム/.test(name)) return name;
+    var t = document.body.innerText;
+    var keys = Object.keys(CLIENT_MAPPING);
+    for (var i = 0; i < keys.length; i++) {
+      if (t.indexOf(keys[i]) !== -1) return CLIENT_MAPPING[keys[i]];
+    }
+    return null;
+  }
+
+  function extractNumber(pattern) {
+    var m = document.body.innerText.match(new RegExp('(?:' + pattern + ')[:\\s]*([\\d,]+)', 'i'));
+    return m ? parseInt(m[1].replace(/,/g, ''), 10) : 0;
+  }
+
+  function extractCampaignName() {
+    var m = document.body.innerText.match(/\[広告番号[：:]\s*\d+\][^\n]*/);
+    return m ? m[0].trim() : '';
+  }
+
+  // 詳細ページ：広告番号がちょうど1種類で、配信期間がある（一覧ページは複数の広告番号が並ぶ）
+  function isAdDetailPage(text) {
+    var all = text.match(/\[広告番号[：:]\s*\d+\]/g) || [];
+    var uniq = {};
+    all.forEach(function (s) { uniq[s] = 1; });
+    return Object.keys(uniq).length === 1 && /配信期間/.test(text);
+  }
+
+  function extractMeta(text) {
+    var meta = { start_date: '', end_date: '', status: '', delivery_mode: '', goal: '', budget_used: 0, budget_limit: 0 };
+    var p = text.match(/配信期間[：:\s]*(\d{4}\/\d{2}\/\d{2})\s*(?:[〜~～]\s*(\d{4}\/\d{2}\/\d{2})?)?/);
+    if (p) {
+      meta.start_date = p[1] || '';
+      meta.end_date = p[2] || '';
+      var after = text.slice(p.index + p[0].length, p.index + p[0].length + 40);
+      var s = after.match(/^\s*(配信中|終了|停止中|一時停止|配信予定|審査中|掲載中|予約中)/);
+      if (s) meta.status = s[1];
+    }
+    var mode = text.match(/配信方式[：:\s]*([^\s\n]+)/);
+    if (mode) meta.delivery_mode = mode[1];
+    var goal = text.match(/広告目標[：:\s]*([^\s\n]+)/);
+    if (goal) meta.goal = goal[1];
+    var b = text.match(/予算状況\s*¥\s*([\d,]+)\s*\/\s*¥\s*([\d,]+)/);
+    if (b) { meta.budget_used = toNum(b[1]); meta.budget_limit = toNum(b[2]); }
+    return meta;
+  }
+
+  // 日別推移テーブル（13列：配信日〜利用済予算）。合計行は total に入れる
+  function extractDaily() {
+    var rows = [], total = null, seen = {};
+    function add(cells) {
+      cells = cells.slice(0, 13);
+      if (cells.length < 13) return;
+      if (/^合計/.test(cells[0])) { total = cells; return; }
+      if (DATE_RE.test(cells[0].trim()) && !seen[cells[0]]) {
+        seen[cells[0]] = 1;
+        rows.push(cells.map(function (c) { return String(c).replace(/\s+/g, ' ').trim(); }));
+      }
+    }
+    var trs = document.querySelectorAll('tr');
+    for (var i = 0; i < trs.length; i++) {
+      var cells = Array.prototype.map.call(trs[i].querySelectorAll('th,td'), function (c) { return c.innerText.replace(/\s+/g, ' ').trim(); });
+      if (cells.length >= 13) add(cells);
+    }
+    if (!rows.length) {
+      var lines = document.body.innerText.split('\n');
+      for (var j = 0; j < lines.length; j++) {
+        var parts = lines[j].split('\t').map(function (c) { return c.trim(); });
+        if (parts.length >= 13) add(parts);
+      }
+    }
+    var m = document.body.innerText.match(/(?:^|\n)\s*([\d,]+)\s*件中/);
+    return { rows: rows, total: total, expected: m ? toNum(m[1]) : 0 };
+  }
+
+  // 一覧ページ：広告番号が1つだけ含まれる行のリンクを集める
+  function collectAds() {
+    var found = {};
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i];
+      var href = a.href || '';
+      if (!/^https?:/.test(href) || href.indexOf('#') === href.length - 1) continue;
+      var text = a.innerText || '';
+      var m = text.match(AD_RE);
+      var direct = !!m;
+      if (!m) {
+        var holder = a.closest('tr,li,[role="row"],article');
+        if (!holder) continue;
+        var ht = holder.innerText || '';
+        var all = ht.match(/\[広告番号[：:]\s*\d+\]/g) || [];
+        var uniq = {};
+        all.forEach(function (s) { uniq[s] = 1; });
+        if (Object.keys(uniq).length !== 1) continue;
+        m = ht.match(AD_RE);
+      }
+      if (!m) continue;
+      var no = m[1];
+      var score = direct ? 3 : (href.indexOf(no) !== -1 ? 2 : 1);
+      if (!found[no] || score > found[no].score) found[no] = { adNo: no, url: href, score: score };
+    }
+    return Object.keys(found).map(function (k) { return { adNo: found[k].adNo, url: found[k].url }; });
+  }
+
+  // 応募者一覧（/entries）。氏名はシートのメモ（セルのノート）用に読み取る
+  function isEntriesPage() {
+    return /^\/entries\/?$/.test(location.pathname) && !!document.querySelector('tbody tr[data-la-apply]');
+  }
+
+  function extractEntries() {
+    var rows = [];
+    var trs = document.querySelectorAll('tbody tr[data-la-apply]');
+    Array.prototype.forEach.call(trs, function (tr) {
+      var q = function (sel) { var e = tr.querySelector(sel); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      var sel = tr.querySelector('select');
+      var st = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '';
+      var emp = (tr.innerText.match(/正社員|契約社員|パート|アルバイト|派遣|業務委託|インターン/) || [''])[0];
+      rows.push({
+        id: tr.getAttribute('data-la-apply') || '',
+        at: q('[class*="dateTime"]'),
+        name: q('[class*="applicationName"]'),
+        age_sex: q('[class*="applicationInfo"]'),
+        emp: emp,
+        job: q('[class*="jobTitle"]'),
+        status: st
+      });
+    });
+    var m = document.body.innerText.match(/([\d,]+)件中/);
+    return { rows: rows, total: m ? toNum(m[1]) : rows.length };
+  }
+
+  function readPage() {
+    var text = document.body.innerText;
+    var name = extractCampaignName();
+    var am = name.match(/広告番号[：:]\s*(\d+)/);
+    var isAd = !!am && isAdDetailPage(text);
+    var isEn = !isAd && isEntriesPage();
+    return {
+      isEntries: isEn,
+      entries: isEn ? extractEntries() : null,
+      isAd: isAd,
+      adNo: am ? am[1] : '',
+      name: name,
+      company: extractCompanyName(),
+      meta: extractMeta(text),
+      daily: extractDaily(),
+      ads: isAd ? [] : collectAds()
+    };
+  }
+
+  function buildData(info) {
+    var t = info.daily.total, meta = info.meta;
+    return {
+      company_name: info.company,
+      campaign_name: info.name,
+      display_count: t ? toNum(t[1]) : extractNumber('表示数'),
+      click_count: t ? toNum(t[3]) : extractNumber('クリック数'),
+      application_start_count: t ? toNum(t[5]) : extractNumber('応募開始'),
+      application_count: t ? toNum(t[7]) : extractNumber('応募数'),
+      budget: meta.budget_used || (t ? toNum(t[12]) : 0),
+      date: todayLocal(),
+      start_date: meta.start_date,
+      end_date: meta.end_date,
+      status: meta.status,
+      delivery_mode: meta.delivery_mode,
+      goal: meta.goal,
+      budget_limit: meta.budget_limit,
+      action: 'save',
+      daily_rows: info.daily.rows,
+      daily_total: info.daily.total,
+      daily_expected: info.daily.expected
+    };
+  }
+
+  /* ---------- GAS へ送信 ---------- */
+
+  function postToGas(data) {
+    return new Promise(function (resolve, reject) {
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: GAS_WEB_API_URL,
+        anonymous: true,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        data: JSON.stringify(data),
+        timeout: 90000,
+        onload: function (r) { resolve(r); },
+        onerror: function () { reject(new Error('通信に失敗しました（GAS の URL を確認してください）')); },
+        ontimeout: function () { reject(new Error('GAS の応答がありません（90秒）')); }
+      });
+    });
+  }
+
+  async function callGas(data) {
+    var r = await postToGas(data);
+    var res = null;
+    try { res = JSON.parse(r.responseText); } catch (e) {}
+    if (!res && /accounts\.google|ServiceLogin|ログイン|Sign in/i.test(String(r.responseText))) {
+      throw new Error('GAS がログインを求めています。デプロイの「アクセスできるユーザー」を「全員」にして、新バージョンで更新してください');
+    }
+    if (!res) throw new Error('GAS が想定外の応答を返しました（HTTP ' + r.status + '）：' + String(r.responseText).replace(/\s+/g, ' ').slice(0, 60));
+    if (res.status !== 'success') throw new Error('GAS エラー：' + res.message);
+    return res;
+  }
+
+  async function doSave(info, skipReport) {
+    try {
+      if (!info.company) throw new Error('クライアント名を判定できませんでした');
+      var data = buildData(info);
+      if (skipReport) data.skip_report = true;
+      var res = await callGas(data);
+      var text = '広告の日別データ：' + res.campaign_action + '（' + res.daily_count + '日分）';
+      if (info.daily.expected && info.daily.expected !== info.daily.rows.length) {
+        text += '\n注意：表は' + info.daily.expected + '件ですが' + info.daily.rows.length + '件のみ取得しました';
+      }
+      rememberGid(info.company, res.gid);
+      console.log('[Airwork GS] result', res, data);
+      return { ok: true, text: text, count: res.daily_count, action: res.campaign_action };
+    } catch (e) {
+      console.error('[Airwork GS]', e);
+      return { ok: false, text: e.message };
+    }
+  }
+
+  /* ---------- 1広告の保存（ボタン） ---------- */
+
+  async function saveOne() { return saveCore(readPage(), false); }
+
+  async function saveCore(info, auto) {
+    if (busy) return;
+    busy = true;
+    lastResult = null;
+    render(info);
+    var r = await doSave(info, false);
+    lastResult = {
+      adNo: info.adNo,
+      ok: r.ok,
+      count: r.count || 0,
+      action: r.action || '',
+      auto: !!auto,
+      time: nowHM(),
+      text: r.ok ? r.text : '保存できませんでした\n' + r.text
+    };
+    busy = false;
+    render(readPage());
+  }
+
+  async function saveEntries(info, auto) {
+    if (busy) return;
+    busy = true;
+    lastResult = null;
+    render(info);
+    var r;
+    try {
+      if (!info.company) throw new Error('クライアント名を判定できませんでした');
+      var res = await callGas({ action: 'entries', company_name: info.company, entries: info.entries.rows, total: info.entries.total });
+      rememberGid(info.company, res.gid);
+      r = { ok: true, count: res.entries_count, added: res.added };
+    } catch (e) {
+      console.error('[Airwork GS]', e);
+      r = { ok: false, text: e.message };
+    }
+    lastResult = {
+      adNo: 'entries', ok: r.ok, count: r.count || 0, added: r.added || 0, auto: !!auto, time: nowHM(),
+      text: r.ok ? '' : '保存できませんでした\n' + r.text
+    };
+    busy = false;
+    render(readPage());
+  }
+
+  /* ---------- 一括保存（一覧ページ → 各広告を順に開く） ---------- */
+
+  function loadQ() {
+    try {
+      var s = GM_getValue(Q_KEY, '');
+      return s ? JSON.parse(s) : null;
+    } catch (e) { return null; }
+  }
+  function saveQ(q) { try { GM_setValue(Q_KEY, JSON.stringify(q)); } catch (e) {} }
+  function clearQ() { try { GM_deleteValue(Q_KEY); } catch (e) {} }
+  function go(url) { location.href = url; }
+
+  function startBulk() {
+    var info = readPage();
+    if (!info.ads.length) return;
+    var q = {
+      running: true, done: false, cancelled: false,
+      items: info.ads, idx: 0, results: [], listUrl: location.href,
+      company: info.company || '', stepStart: Date.now(), seenAt: 0, lastCount: -1, stable: 0
+    };
+    saveQ(q);
+    render(readPage());
+    go(q.items[0].url);
+  }
+
+  function cancelBulk() {
+    var q = loadQ();
+    if (!q) return;
+    q.running = false; q.done = true; q.cancelled = true;
+    saveQ(q);
+    render(readPage());
+  }
+
+  function closeSummary() {
+    clearQ();
+    render(readPage());
+  }
+
+  async function finishBulk(q) {
+    if (q.company) {
+      try { await callGas({ action: 'rebuild', company_name: q.company }); }
+      catch (e) { q.rebuildError = e.message; }
+    }
+    q.running = false; q.done = true;
+    saveQ(q);
+    busy = false;
+    go(q.listUrl);
+  }
+
+  async function nextBulk(q, ok, msg) {
+    var cur = q.items[q.idx];
+    q.results.push({ adNo: cur.adNo, ok: ok, msg: msg });
+    q.idx++;
+    q.stepStart = Date.now(); q.seenAt = 0; q.lastCount = -1; q.stable = 0;
+    if (q.idx >= q.items.length) { await finishBulk(q); return; }
+    saveQ(q);
+    busy = false;
+    setTimeout(function () { go(q.items[q.idx].url); }, 1200);
+  }
+
+  async function bulkTick() {
+    var q = loadQ();
+    if (!q || !q.running || busy) return;
+    var cur = q.items[q.idx];
+    if (!cur) { busy = true; await finishBulk(q); return; }
+    var info = readPage();
+    var elapsed = Date.now() - q.stepStart;
+    if (!info.isAd || info.adNo !== cur.adNo) {
+      if (elapsed > 45000) {
+        busy = true;
+        await nextBulk(q, false, info.isAd ? '別の広告ページが開きました' : '広告詳細ページを開けませんでした');
+      }
+      return;
+    }
+    if (!q.company && info.company) q.company = info.company;
+    if (!q.seenAt) q.seenAt = Date.now();
+    var cnt = info.daily.rows.length;
+    if (cnt === q.lastCount) q.stable++; else { q.stable = 0; q.lastCount = cnt; }
+    saveQ(q);
+    var waited = Date.now() - q.seenAt;
+    var ready = cnt > 0 && q.stable >= 2 && (!info.daily.expected || cnt >= info.daily.expected);
+    if (!ready && waited < 15000) return;
+    busy = true;
+    var r = await doSave(info, true);
+    await nextBulk(q, r.ok, r.text);
+  }
+
+  /* ---------- 自動保存（広告詳細ページを開いたとき） ---------- */
+
+  function autoOn() { try { return GM_getValue(AUTO_KEY, '1') !== '0'; } catch (e) { return true; } }
+  function setAuto(v) { try { GM_setValue(AUTO_KEY, v ? '1' : '0'); } catch (e) {} }
+  var auto = { adNo: '', seenAt: 0, lastCount: -1, stable: 0, done: false };
+
+  async function autoTick() {
+    if (busy || !autoOn()) return;
+    var q = loadQ();
+    if (q && q.running) return;
+    var info = readPage();
+    if ((!info.isAd && !info.isEntries) || !info.company) return;
+    var key = info.isEntries ? 'entries' : info.adNo;
+    if (auto.adNo !== key) auto = { adNo: key, seenAt: Date.now(), lastCount: -1, stable: 0, done: false };
+    if (auto.done) return;
+    var last = 0;
+    try { last = Number(GM_getValue(AUTO_AT + key, 0)) || 0; } catch (e) {}
+    if (Date.now() - last < AUTO_MIN_MS) { auto.done = true; return; }
+    var cnt = info.isEntries ? info.entries.rows.length : info.daily.rows.length;
+    if (cnt === auto.lastCount) auto.stable++; else { auto.stable = 0; auto.lastCount = cnt; }
+    var waited = Date.now() - auto.seenAt;
+    var ready = cnt > 0 && auto.stable >= 2 && (info.isEntries || !info.daily.expected || cnt >= info.daily.expected);
+    if (!ready && waited < 15000) return;
+    auto.done = true;
+    if (!cnt) return; // 表が画面にないときは保存しない
+    try { GM_setValue(AUTO_AT + key, String(Date.now())); } catch (e) {}
+    if (info.isEntries) await saveEntries(info, true); else await saveCore(info, true);
+  }
+
+  /* ---------- パネル ---------- */
+
+  function el(tag, css, text) {
+    var e = document.createElement(tag);
+    if (css) e.style.cssText = css;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  var BTN_CSS = 'display:block;width:100%;padding:7px 6px;font-size:12px;font-weight:700;background:#1a73e8;color:#fff;border:0;border-radius:5px;cursor:pointer;';
+  var DONE_CSS = 'background:#1e8e3e;';
+  var SUB_CSS = 'display:block;width:100%;margin-top:5px;padding:4px;font-size:11px;font-weight:600;background:#fff;color:#5f6368;border:1px solid #dadce0;border-radius:5px;cursor:pointer;';
+
+  function isMin() { try { return GM_getValue(MIN_KEY, '') === '1'; } catch (e) { return false; } }
+  function setMin(v) { try { GM_setValue(MIN_KEY, v ? '1' : ''); } catch (e) {} }
+  // 保存した社名タブを開く（タブの gid は GAS が返す。覚えていないときは SHEET_URL）
+  function rememberGid(company, gid) {
+    try { if (company && gid !== undefined && gid !== null) GM_setValue('airwork_gid_' + company, String(gid)); } catch (e) {}
+  }
+  function openSheet() {
+    var url = SHEET_URL, company = extractCompanyName();
+    try {
+      var g = company ? GM_getValue('airwork_gid_' + company, '') : '';
+      if (g) url = SHEET_URL.replace(/#.*$/, '') + '#gid=' + g;
+    } catch (e) {}
+    window.open(url, '_blank');
+  }
+
+  function buildPanel() {
+    var p = el('div', 'position:fixed;right:14px;bottom:14px;width:200px;z-index:2147483647;background:#fff;color:#202124;border:2px solid #1a73e8;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:8px;font:11px/1.45 -apple-system,"Hiragino Sans",sans-serif;');
+    p.id = PANEL_ID;
+    var head = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;');
+    head.appendChild(el('div', 'font-weight:700;font-size:11px;color:#1a73e8;', 'Airwork → シート'));
+    var tg = el('button', 'border:1px solid #dadce0;background:#fff;color:#5f6368;border-radius:4px;width:22px;height:20px;font-size:12px;line-height:1;cursor:pointer;padding:0;', '–');
+    tg.id = PANEL_ID + '-tg';
+    tg.title = '縮小／元に戻す';
+    tg.onclick = function () { setMin(!isMin()); render(readPage()); };
+    head.appendChild(tg);
+    var body = el('div', ''); body.id = PANEL_ID + '-body';
+    var info = el('div', 'white-space:pre-line;font-size:11px;margin-bottom:6px;'); info.id = PANEL_ID + '-info';
+    var btn = el('button', BTN_CSS, ''); btn.id = PANEL_ID + '-btn';
+    var res = el('div', 'white-space:pre-line;font-size:11px;margin-top:6px;font-weight:600;'); res.id = PANEL_ID + '-res';
+    var sub = el('button', SUB_CSS, ''); sub.id = PANEL_ID + '-sub';
+    var autoRow = el('label', 'display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:#5f6368;cursor:pointer;');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = PANEL_ID + '-auto'; cb.checked = autoOn();
+    cb.onchange = function () { setAuto(cb.checked); if (cb.checked) auto.done = false; };
+    autoRow.appendChild(cb); autoRow.appendChild(document.createTextNode('開いたら自動保存'));
+    body.appendChild(info); body.appendChild(btn); body.appendChild(res); body.appendChild(sub); body.appendChild(autoRow);
+    p.appendChild(head); p.appendChild(body);
+    document.body.appendChild(p);
+    return p;
+  }
+
+  function setBtn(btn, label, handler, disabled, css) {
+    btn.style.cssText = (btn.id.slice(-4) === '-sub' ? SUB_CSS : BTN_CSS) + (css || '');
+    btn.textContent = label;
+    btn.onclick = handler;
+    btn.disabled = !!disabled;
+    btn.style.opacity = disabled ? '.55' : '1';
+    btn.style.display = label ? 'block' : 'none';
+  }
+
+  function summaryText(q) {
+    var ok = q.results.filter(function (r) { return r.ok; }).length;
+    var ng = q.results.filter(function (r) { return !r.ok; });
+    var dups = q.results.filter(function (r) { return r.ok && /データ：更新/.test(r.msg); }).length;
+    var t = (q.cancelled ? '中止しました' : '一括保存が終わりました') + '\n成功 ' + ok + '件 ／ 失敗 ' + ng.length + '件（全' + q.items.length + '件）\n新規 ' + (ok - dups) + '件 ／ 上書き ' + dups + '件' + (dups ? '（保存済み）' : '');
+    ng.slice(0, 3).forEach(function (r) { t += '\n・' + r.adNo + '：' + r.msg.split('\n')[0]; });
+    if (ng.length > 3) t += '\n…ほか' + (ng.length - 3) + '件';
+    if (q.rebuildError) t += '\n社名タブの更新に失敗：' + q.rebuildError;
+    return t;
+  }
+
+  function render(info) {
+    var q = loadQ();
+    var panel = document.getElementById(PANEL_ID);
+    var showQueue = q && (q.running || q.done);
+    if (!info.isAd && !info.isEntries && !info.ads.length && !showQueue) {
+      if (panel) panel.remove();
+      return;
+    }
+    if (!panel) panel = buildPanel();
+    var infoEl = document.getElementById(PANEL_ID + '-info');
+    var btn = document.getElementById(PANEL_ID + '-btn');
+    var res = document.getElementById(PANEL_ID + '-res');
+    var sub = document.getElementById(PANEL_ID + '-sub');
+    var body = document.getElementById(PANEL_ID + '-body');
+    var tg = document.getElementById(PANEL_ID + '-tg');
+    var mini = isMin();
+    body.style.display = mini ? 'none' : 'block';
+    tg.textContent = mini ? '＋' : '–';
+    panel.style.width = mini ? 'auto' : '200px';
+    res.style.color = '#202124';
+    res.textContent = '';
+    infoEl.style.color = '#202124';
+    infoEl.style.fontWeight = '400';
+    setBtn(sub, '', null, false);
+
+    // 一括保存の実行中
+    if (q && q.running) {
+      var cur = q.items[q.idx];
+      infoEl.textContent = '一括保存中 ' + Math.min(q.idx + 1, q.items.length) + ' / ' + q.items.length + '\n広告番号：' + (cur ? cur.adNo : '-') + '\nタブは閉じないでください';
+      setBtn(btn, '保存中…', null, true);
+      setBtn(sub, '中止する', cancelBulk, false);
+      return;
+    }
+    // 一括保存の結果
+    if (q && q.done) {
+      infoEl.textContent = summaryText(q);
+      var okAny = q.results.some(function (r) { return r.ok; });
+      if (okAny) setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS); else setBtn(btn, '', null, false);
+      setBtn(sub, '閉じる', closeSummary, false);
+      return;
+    }
+    // 応募者一覧ページ
+    if (info.isEntries) {
+      var en = info.entries;
+      var doneE = lastResult && lastResult.adNo === 'entries' && lastResult.ok;
+      if (doneE) {
+        infoEl.textContent = '応募者 ' + lastResult.count + '件（' + lastResult.time + '）\n' + (lastResult.auto ? '自動で' : '') + '保存しました（新規 ' + lastResult.added + '件）';
+        infoEl.style.color = '#1e8e3e';
+        infoEl.style.fontWeight = '600';
+        setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS);
+        setBtn(sub, '再保存', function () { saveEntries(readPage(), false); }, busy);
+        return;
+      }
+      infoEl.textContent = [
+        '社名：' + (info.company || '判定できません（右上の会社名が見える画面で）'),
+        '応募者一覧：' + en.rows.length + '件を検出',
+        (en.total > en.rows.length ? '※全' + en.total + '件中。次のページでも保存してください' : '氏名は応募数セルのメモに入ります')
+      ].join('\n');
+      setBtn(btn, busy ? '保存中…' : '応募者をシートに保存', function () { saveEntries(readPage(), false); }, busy || !info.company);
+      if (lastResult && lastResult.adNo === 'entries') {
+        res.textContent = lastResult.text;
+        res.style.color = '#d93025';
+      }
+      return;
+    }
+    // 広告詳細ページ
+    if (info.isAd) {
+      var d = info.daily, m = info.meta;
+      var done = lastResult && lastResult.adNo === info.adNo && lastResult.ok;
+      if (done) {
+        // 保存完了：表示を最小限にして、ボタンはシートを開く
+        var dup = lastResult.action === '更新';
+        var line = lastResult.auto
+          ? (dup ? '自動で最新に更新しました' : '自動で新規に保存しました')
+          : (dup ? '⚠ 保存済みのため上書きしました' : '新規に保存しました');
+        infoEl.textContent = '広告 ' + info.adNo + '：' + lastResult.count + '日分（' + lastResult.time + '）\n' + line;
+        infoEl.style.color = (dup && !lastResult.auto) ? '#b06000' : '#1e8e3e';
+        infoEl.style.fontWeight = '600';
+        setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS);
+        setBtn(sub, '再保存', saveOne, busy);
+        return;
+      }
+      var period = m.start_date ? m.start_date + '〜' + m.end_date + (m.status ? '（' + m.status + '）' : '') : '取得できず';
+      infoEl.textContent = [
+        '社名：' + (info.company || '判定できません（右上の会社名が見える画面で）'),
+        '広告番号：' + info.adNo,
+        '期間：' + period,
+        '日別：' + (d.rows.length ? d.rows.length + '日分を検出' : 'この画面にはありません')
+      ].join('\n');
+      setBtn(btn, busy ? '保存中…' : 'シートに保存', saveOne, busy || !info.company);
+      if (lastResult && lastResult.adNo === info.adNo) {
+        res.textContent = lastResult.text;
+        res.style.color = '#d93025';
+      }
+      return;
+    }
+    // 広告一覧ページ
+    var nos = info.ads.slice(0, 4).map(function (a) { return a.adNo; }).join('、') + (info.ads.length > 4 ? ' …' : '');
+    infoEl.textContent = '広告一覧：' + info.ads.length + '件\n' + nos + '\n社名：' + (info.company || '詳細ページで判定') + '\n※表示中のページが対象';
+    setBtn(btn, '全' + info.ads.length + '件をまとめて保存', startBulk, false);
+  }
+
+  var timer = null;
+  function schedule() {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; render(readPage()); }, 300);
+  }
+
+  render(readPage());
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var t = muts[i].target;
+      var node = t.nodeType === 1 ? t : t.parentElement;
+      if (!(node && node.closest && node.closest('#' + PANEL_ID))) { schedule(); return; }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  setInterval(function () { if (!busy) render(readPage()); }, 2000);
+  setInterval(bulkTick, 1000);
+  setInterval(autoTick, 1000);
+
+  console.log('[Airwork → Google Sheets] v5.1 loaded');
+})();
