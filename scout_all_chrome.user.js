@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.7
+// @name         【Chrome用】スカウト統合ツール v9.8
 // @namespace    co-llabo.scout-all
-// @version      9.7.0
+// @version      9.8.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -2344,7 +2344,7 @@ window.__SF_EN_BY_TOOL__ = true;
     try{ localStorage.setItem(ck('enScoutAllCondScr'),'1'); }catch(e){}
     var rs=document.getElementById('sbResult');
     if(rs){ rs.textContent='絞り込み　'+((presetSel && presetSel.value)?(dispPreset(presetSel.value)+'　'):'')+r.shown+'/'+r.total+'名　'+label.replace(/\s+/g,''); rs.style.color=r.shown?'#0b8a5b':'#c0392b'; }
-    condNoteAll('このページの'+r.total+'名のうち、'+label+'の'+r.shown+'名を表示（'+r.hidden+'名を非表示）。');
+    condNoteAll('');
     try{ updateCount(); }catch(e){}
   }
   function onCondChanged(src){
@@ -2605,6 +2605,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.style.overflow = v ? 'hidden' : 'auto';
     var tt=document.getElementById('ensbaTitle'); if(tt) tt.style.display = v ? 'none' : '';
     var cb=document.getElementById('ensbaCloseBtn'); if(cb) cb.style.display = v ? 'none' : '';
+    var ub=document.getElementById('ensbaUnBtn'); if(ub) ub.style.display = v ? 'none' : '';
     var hd=document.getElementById('ensbaHead'); if(hd) hd.style.padding = v ? '0' : '8px 10px';
     if(btn){ btn.style.width = v ? '24px' : ''; btn.style.height = v ? '24px' : ''; btn.style.display='flex'; btn.style.alignItems='center'; btn.style.justifyContent='center';
       btn.style.padding = v ? '0' : '2px 8px'; btn.style.background = v ? 'transparent' : 'rgba(255,255,255,.25)'; btn.style.fontSize = v ? '11px' : '16px';
@@ -2933,6 +2934,11 @@ window.__SF_EN_BY_TOOL__ = true;
     minBtn.id='ensbaMinBtn'; minBtn.title='最小化／元に戻す';
     minBtn.onclick=function(){ setMinimized(!isMinimized()); };
     btns.appendChild(minBtn);
+    /* v9.8: 最小化と×のあいだに「解除」（画面の絞り込みを外して全員を表示） */
+    var unBtn=el('span','cursor:pointer;font-size:12px;font-weight:bold;line-height:1;user-select:none;padding:3px 8px;background:rgba(255,255,255,.25);border-radius:4px','解除');
+    unBtn.id='ensbaUnBtn'; unBtn.title='このページの絞り込みを解除して、全員を表示に戻します';
+    unBtn.onclick=function(){ var n=screenCondClear(); var rs=document.getElementById('sbResult'); if(rs){ rs.textContent='絞り込みを解除しました（'+n+'名を表示）'; rs.style.color='#555'; } try{ updateCount(); }catch(e){} };
+    btns.appendChild(unBtn);
     var close=el('span','cursor:pointer;font-size:18px;line-height:1;user-select:none','×'); close.id='ensbaCloseBtn';
     close.title='閉じる（右下のボタンで再表示）';
     close.onclick=function(){ hidePanel(); };
@@ -2966,17 +2972,23 @@ window.__SF_EN_BY_TOOL__ = true;
       +' <span style="font-size:11px">性別</span> <select id="sbSex" style="padding:3px"><option>指定なし</option><option>男性</option><option>女性</option></select>'
       +' <span style="font-size:11px">年齢</span> <input type="number" id="sbLo" value="20" style="width:50px;padding:3px">〜<input type="number" id="sbHi" value="29" style="width:50px;padding:3px">'
       +' <button id="sbGo" style="padding:5px 14px;background:#e8500e;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer">サイト全体へ反映</button>'
-      +' <button id="sbClr" style="padding:5px 10px;background:#fff;color:#555;border:1px solid #bbb;border-radius:4px;cursor:pointer">表示を戻す</button>'
+      +' <button id="sbSave" title="いま選んでいる社名のプリセットに、この条件などを上書き保存します" style="padding:5px 10px;background:#fff;color:#005bac;border:1px solid #005bac;border-radius:4px;font-weight:bold;cursor:pointer">上書き保存</button>'
       +'<span id="sbNote" style="font-size:10px;color:#8a7a55"></span></div>'
-      +'<div id="sbResult" style="margin-top:6px;font-size:13px;font-weight:bold;color:#0b8a5b;min-height:18px;line-height:1.6"></div>'
-      +'<div style="font-size:10px;color:#8a7a55;margin-top:5px;line-height:1.6">エン転職の検索条件そのものを年齢・性別だけ書き換えます。検索条件の変更画面を経由して送信するので、ページをめくっても条件が続き、母集団の件数自体が減ります。日付種別など他の条件は触りません。</div>';
+      +'<div id="sbResult" style="margin-top:6px;font-size:13px;font-weight:bold;color:#0b8a5b;min-height:18px;line-height:1.6"></div>';
     sendWrap.appendChild(condBar);
     setTimeout(function(){
       var go=document.getElementById('sbGo'), note=document.getElementById('sbNote');
       wireCond('sb', true);
       updateGoLabel();
-      var clr=document.getElementById('sbClr');
-      if(clr) clr.onclick=function(){ var n=screenCondClear(); condNoteAll('絞り込みを解除しました（'+n+'名を表示）'); };
+      /* v9.8: 上書き保存＝いま選んでいる社名のプリセットに現在の設定を保存 */
+      var sv=document.getElementById('sbSave');
+      if(sv) sv.onclick=function(){
+        var name=presetSel && presetSel.value;
+        if(!name){ name=prompt('保存する社名（プリセット名）を入力してください',''); if(!name) return; }
+        var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
+        var c=readCondAny();
+        setStatus('「'+dispPreset(name)+'」に上書き保存しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳）');
+      };
       if(!go) return;
       if(!condChangeLink()){
         go.style.display='none';
@@ -3020,10 +3032,10 @@ window.__SF_EN_BY_TOOL__ = true;
       var on=document.getElementById('sbSiteOn'), go=document.getElementById('sbGo');
       if(on && on.checked && go && go.style.display!=='none' && (had||fb)) go.click();
     };
-    rp.appendChild(loadBtn);
+    rp.appendChild(loadBtn); loadBtn.style.display='none';   /* v9.8: 選ぶだけで読み込むので非表示 */
     var siteLab=el('label','margin-left:8px;font-size:11px;cursor:pointer');
     siteLab.innerHTML='<input type="checkbox" id="sbSiteOn"> 読込時にサイト全体へも反映（確認あり）';
-    rp.appendChild(siteLab);
+    rp.appendChild(siteLab); siteLab.style.display='none';
     setTimeout(function(){
       var cb=document.getElementById('sbSiteOn'); if(!cb) return;
       try{ cb.checked=(localStorage.getItem('enScoutAllSiteOn')==='1'); }catch(e){ cb.checked=false; }
@@ -3031,27 +3043,31 @@ window.__SF_EN_BY_TOOL__ = true;
     },0);
     var saveBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','現状を保存');
     saveBtn.onclick=function(){ var name=prompt('プリセット名を入力（同名は上書き）', presetSel.value||''); if(!name) return; var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); };
-    rp.appendChild(saveBtn);
+    rp.appendChild(saveBtn); saveBtn.style.display='none';
     var delBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','削除');
     delBtn.onclick=function(){ if(!presetSel.value) return; if(!confirm('プリセット「'+dispPreset(presetSel.value)+'」を削除しますか？')) return; var ps=loadPresets(); delete ps[presetSel.value]; savePresets(ps); refreshPresetList(); saveLast(); };
-    rp.appendChild(delBtn);
+    rp.appendChild(delBtn); delBtn.style.display='none';
     var maskBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer;border-radius:10px');
     function paintMask(){ var on=maskOn(); maskBtn.textContent=on?'🙈 社名を隠す中':'👁 社名表示中'; maskBtn.style.background=on?'#005bac':'#eee'; maskBtn.style.color=on?'#fff':'#555'; maskBtn.style.border='1px solid '+(on?'#005bac':'#ccc'); }
     maskBtn.title='画面共有のとき、プリセット名（社名）を「候補1」などに置き換えます';
     maskBtn.onclick=function(){ var v=presetSel.value; try{ localStorage.setItem(MASK_KEY2, maskOn()?'0':'1'); }catch(e){} refreshPresetList(); presetSel.value=v; paintMask(); };
     paintMask();
-    rp.appendChild(maskBtn);
+    rp.appendChild(maskBtn); maskBtn.style.display='none';
     sendWrap.appendChild(rp);
     sendWrap.insertBefore(rp, guardBox);        /* v7.4: プリセットを一番上、その下に対象の絞り込み */
     sendWrap.insertBefore(condBar, guardBox);
     /* テンプレ */
-    var r1=el('div','margin-bottom:8px');
+    /* v9.8: テンプレートと特典はリストアップでは使わないので、たたんでおく */
+    var tplFold=el('details','margin-bottom:8px;padding:4px 6px;border:1px solid #ddd;border-radius:4px;background:#fafafa');
+    var tplSum=el('summary','cursor:pointer;font-weight:bold;font-size:12px;color:#555','テンプレート・特典（送信するときに開く）');
+    tplFold.appendChild(tplSum);
+    var r1=el('div','margin:6px 0 8px');
     r1.appendChild(el('span','font-weight:bold','テンプレート：'));
     tplSel=el('select','max-width:420px;padding:3px'); tplSel.innerHTML='<option>読み込み中…</option>';
     tplSel.addEventListener('change', function(){ saveLast(); drawGuard(); });
     r1.appendChild(tplSel);
     var tplReBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','再取得'); tplReBtn.title='スカウト文章（テンプレート）の一覧を読み込み直します'; tplReBtn.onclick=function(){ reloadTemplates(); };
-    r1.appendChild(tplReBtn); sendWrap.appendChild(r1);
+    r1.appendChild(tplReBtn); tplFold.appendChild(r1);
     /* 特典 */
     var rk=el('div','margin-bottom:8px;padding:6px;border:1px solid #ddd;border-radius:4px');
     rk.appendChild(el('div','font-weight:bold;margin-bottom:4px','特典（フォームで自動チェック）'));
@@ -3068,7 +3084,7 @@ window.__SF_EN_BY_TOOL__ = true;
       });
       row.appendChild(items); rk.appendChild(row);
     });
-    sendWrap.appendChild(rk);
+    tplFold.appendChild(rk); sendWrap.appendChild(tplFold);
     /* v2.4〜v2.5: 選択行はページごとに出し分ける（MODES の topN）。現状は3画面とも表示。
        検索結果 … エン転職側の一括チェックは検討人材リスト追加とセットなので、こちらを使う
        検討人材リスト … 一括チェックが無いので出す（ページ標準チェックをまとめてONにする）
@@ -3162,7 +3178,7 @@ window.__SF_EN_BY_TOOL__ = true;
       /* v8.4: 指（iPad）でも動かせるよう pointer イベントに変更。画面の外へは出さない */
       head.style.touchAction='none';
       head.addEventListener('pointerdown', function(ev){
-        if(ev.target===minBtn || ev.target===close) return;
+        if(ev.target===minBtn || ev.target===close || ev.target.id==='ensbaUnBtn') return;
         dragging=true; sx=ev.clientX; sy=ev.clientY;
         var r=panel.getBoundingClientRect(); ox=r.left; oy=r.top;
         panel.style.left=ox+'px'; panel.style.top=oy+'px'; panel.style.right='auto';
