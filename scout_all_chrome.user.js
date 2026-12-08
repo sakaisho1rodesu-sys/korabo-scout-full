@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.6
+// @name         【Chrome用】スカウト統合ツール v9.7
 // @namespace    co-llabo.scout-all
-// @version      9.6.0
+// @version      9.7.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1453,6 +1453,22 @@ window.__SF_EN_BY_TOOL__ = true;
       +(n<want?('　／　条件に合う人が '+n+'名しかいませんでした'):''), '#0b8a5b');
   };
 
+  /* v9.7: ページ側の「一括チェック」（全選択）を押したときも、外国籍・性別なしの人のチェックは自動で外す。
+     候補者の行の中のチェック（個別に手で入れたもの）は触らない。 */
+  document.addEventListener('click', function(ev){
+    try{
+      if(!LIST.length || (panel && panel.contains(ev.target))) return;
+      var t=ev.target; if(!t || !t.closest) return;
+      var hit=t.closest('input[type=checkbox],label,button,a,[onclick]'); if(!hit) return;
+      if(LIST.some(function(r){ return r.el && r.el.contains(t); })) return;
+      setTimeout(function(){
+        if(!scan()) return; render();
+        var off=0;
+        VIEW.forEach(function(r){ if(r.flag && r.flagKind!=='salary' && isChecked(r)){ if(setCheck(r,false)) off++; } });
+        if(off){ render(); log('一括チェックのうち、外国籍の可能性・性別なしの '+off+'名はチェックを外しました（画面のチェックは '+pageChecked()+'名）','#c0392b'); }
+      }, 400);
+    }catch(e){}
+  }, true);
   q('#sfAll').onclick=function(){
     if(!LIST.length){ log('先に STEP2 の「このページで絞り込み」を押してください','#c0392b'); return; }
     if(!scan()){ log('この画面に候補者の一覧が見つかりませんでした','#c0392b'); return; }
