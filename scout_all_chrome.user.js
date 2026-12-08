@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.5
+// @name         【Chrome用】スカウト統合ツール v9.6
 // @namespace    co-llabo.scout-all
-// @version      9.5.0
+// @version      9.6.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1346,7 +1346,7 @@ window.__SF_EN_BY_TOOL__ = true;
         +'<span style="text-align:center">'+((r.age==null||r.age<0)?'-':r.age)+'</span>'
         +'<span style="text-align:center">'+(r.sex||'-')+'</span>'
         +'<span style="text-align:center;color:'+(c5.color||'#555')+'">'+(c5.text||'-')+'</span>'
-        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:13px;font-weight:bold;cursor:pointer">要確認: '+(r.flagTxt||r.hint)+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
+        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="display:inline-block;white-space:nowrap !important;word-break:keep-all !important;padding:2px 8px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:13px;font-weight:bold;cursor:pointer">'+String(r.flagTxt||r.hint||'').replace(/の記載なし$/,'なし').replace(/^年収なし$/,'年収未記載')+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
         +'</div>';
     }).join('') || '<div style="padding:16px;color:#999;text-align:center;font-size:11px">条件に合う人がいません</div>';
 
