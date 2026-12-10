@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v5.1
+// @name         Airwork → Google Sheets 自動転記 v5.3
 // @namespace    https://korabo.jp/airwork
-// @version      5.1
+// @version      5.3
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -16,6 +16,7 @@
 // @grant        GM_deleteValue
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
+// @connect      cdn.arwrk.net
 // ==/UserScript==
 
 (function () {
@@ -298,6 +299,115 @@
     return res;
   }
 
+
+  /* ---------- 広告に結びつく求人の原稿（プレビュー）を読み取って保存 ---------- */
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function gmBlob(url) {
+    return new Promise(function (ok, ng) {
+      GM_xmlhttpRequest({ method: 'GET', url: url, responseType: 'blob', anonymous: true,
+        onload: function (r) { r.status < 300 ? ok(r.response) : ng(new Error('HTTP ' + r.status)); }, onerror: ng });
+    });
+  }
+  async function toDataUrl(src) {
+    var blob = new URL(src).origin === location.origin ? await (await fetch(src, { credentials: 'include' })).blob() : await gmBlob(src);
+    var bmp = await createImageBitmap(blob);
+    var w = Math.min(900, bmp.width), h = Math.round(bmp.height * w / bmp.width);
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    return { u: c.toDataURL('image/jpeg', 0.85), w: w, h: h };
+  }
+  function tabBtn(label) {
+    return Array.prototype.slice.call(document.querySelectorAll('button')).filter(function (b) { return b.innerText.trim() === label; })[0];
+  }
+  // 広告の「求人」タブに出ている求人番号（例：[13589535] 施工アシスタント）
+  async function jobIdsOfAd() {
+    var b = tabBtn('求人');
+    if (!b) return [];
+    b.click();
+    var ids = [];
+    for (var i = 0; i < 12 && !ids.length; i++) {
+      await sleep(500);
+      var m = document.body.innerText.match(/\[(\d{6,})\]/g) || [];
+      m.forEach(function (x) { var n = x.replace(/\D/g, ''); if (ids.indexOf(n) < 0) ids.push(n); });
+    }
+    var back = tabBtn('日別推移');
+    if (back) back.click();
+    return ids;
+  }
+  async function awPreview(jobId) {
+    var ifr = document.createElement('iframe');
+    ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:800px;border:0';
+    ifr.src = '/api/templates/job_offers/' + jobId + '/edit_preview';
+    var loaded = new Promise(function (r) { ifr.onload = r; });
+    document.body.appendChild(ifr);
+    await Promise.race([loaded, sleep(20000)]);
+    var d = null;
+    for (var i = 0; i < 10; i++) {
+      try { d = ifr.contentDocument; } catch (e) { d = null; }
+      if (d && d.querySelector('h1')) break;
+      await sleep(500);
+    }
+    if (!d || !d.querySelector('h1')) { ifr.remove(); return null; }
+    var txt = function (e) { return (e ? e.innerText : '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+    var list = function (e) {
+      return e && e.children.length > 1 && Array.prototype.every.call(e.children, function (c) { return !c.children.length || c.children.length < 3; })
+        ? Array.prototype.map.call(e.children, txt).filter(Boolean).join('、') : txt(e);
+    };
+    var dt = Array.prototype.slice.call(d.querySelectorAll('dt')).filter(function (x) { return x.innerText.trim() === '会社名'; })[0];
+    var data = { title: txt(d.querySelector('h1')), company: dt && dt.nextElementSibling ? dt.nextElementSibling.innerText.trim() : '', tags: [], photos: [], sections: [] };
+    var cur = null;
+    Array.prototype.forEach.call(d.querySelectorAll('h2.theme-color, h3.title, dt, .tag-group'), function (h) {
+      if (h.tagName === 'H2') { cur = { title: txt(h), items: [] }; data.sections.push(cur); return; }
+      if (h.classList.contains('tag-group')) {
+        var prev = h.previousElementSibling;
+        if (cur && prev && prev.querySelector && prev.querySelector('h2.theme-color')) {
+          var t = Array.prototype.map.call(h.children, txt).filter(Boolean).join('、');
+          if (t) cur.items.push({ label: 'ポイント', body: t });
+        }
+        return;
+      }
+      var label = txt(h), v = h.nextElementSibling;
+      if (!v) return;
+      if (label === '特徴' && v.classList.contains('tag-group')) { data.tags = Array.prototype.map.call(v.children, txt).filter(Boolean); return; }
+      var body = h.tagName === 'DT' ? txt(v) : list(v);
+      if (!body) return;
+      if (label === '会社名' || /株式会社こらぼ/.test(body)) return;
+      if (!cur) { cur = { title: '', items: [] }; data.sections.push(cur); }
+      cur.items.push({ label: label, body: body });
+    });
+    data.sections = data.sections.filter(function (x) { return x.items.length; });
+    var seen = {}, srcs = [];
+    Array.prototype.forEach.call(d.querySelectorAll('.hooper-slide img'), function (i) {
+      var u = i.src.split('?')[0];
+      if (/cdn\.arwrk\.net\/images/.test(u) && !seen[u]) { seen[u] = 1; srcs.push(u); }
+    });
+    ifr.remove();
+    for (var k = 0; k < srcs.length && k < 8; k++) {
+      try { data.photos.push(await toDataUrl(srcs[k])); } catch (e) { console.warn('[Airwork GS] 写真', e); }
+    }
+    return data;
+  }
+  function hashOf(s) { var h = 5381, i; for (i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
+  async function saveManuscript(info) {
+    var ids = await jobIdsOfAd();
+    if (!ids.length) return '原稿：この広告に結びつく求人を見つけられませんでした';
+    var jobId = ids[0];
+    var kbx = await awPreview(jobId);
+    if (!kbx || !kbx.sections.length) return '原稿：プレビューを読み取れませんでした';
+    var pdfCo = /こらぼ/.test(kbx.company || '') ? info.company : (kbx.company || info.company);
+    kbx.company = '';
+    var job = kbx.title.split(/[／/]/)[0].replace(/^【[^】]*】/, '').trim();
+    var res = await callGas({
+      action: 'manuscript', company_name: info.company, adNo: info.adNo, jobId: jobId,
+      hash: hashOf(JSON.stringify({ t: kbx.title, s: kbx.sections, g: kbx.tags })),
+      pdf_company: pdfCo,
+      job_title: job, kbx: kbx
+    });
+    var label = { saved: '原稿PDFを保存しました（ver' + res.ver + '）', same: '原稿：前回から変更なし（ver' + res.ver + '）', linked: '原稿：同じ求人の保存済みPDFにひもづけました（ver' + res.ver + '）' }[res.manuscript] || '原稿：保存しました';
+    return label + (ids.length > 1 ? '（求人が' + ids.length + '件あるため、最初の1件）' : '');
+  }
+
   async function doSave(info, skipReport) {
     try {
       if (!info.company) throw new Error('クライアント名を判定できませんでした');
@@ -309,6 +419,10 @@
         text += '\n注意：表は' + info.daily.expected + '件ですが' + info.daily.rows.length + '件のみ取得しました';
       }
       rememberGid(info.company, res.gid);
+      if (info.isAd && info.adNo) {
+        try { text += '\n' + await saveManuscript(info); }
+        catch (me) { console.warn('[Airwork GS] 原稿', me); text += '\n原稿：保存できませんでした（' + me.message + '）'; }
+      }
       console.log('[Airwork GS] result', res, data);
       return { ok: true, text: text, count: res.daily_count, action: res.campaign_action };
     } catch (e) {
@@ -685,5 +799,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v5.1 loaded');
+  console.log('[Airwork → Google Sheets] v5.3 loaded');
 })();
