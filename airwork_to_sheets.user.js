@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v5.5
+// @name         Airwork → Google Sheets 自動転記 v5.6
 // @namespace    https://korabo.jp/airwork
-// @version      5.5
+// @version      5.6
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -194,6 +194,25 @@
       var no = m[1];
       var score = direct ? 3 : (href.indexOf(no) !== -1 ? 2 : 1);
       if (!found[no] || score > found[no].score) found[no] = { adNo: no, url: href, score: score };
+    }
+    // 詳細画面へのリンク（/advertising/detail/広告番号）から拾う。表の作りに左右されない
+    var dl = document.querySelectorAll('a[href*="/advertising/detail/"]');
+    for (var d = 0; d < dl.length; d++) {
+      var mm = (dl[d].href || '').match(/\/advertising\/detail\/(\d+)/);
+      if (mm && !found[mm[1]]) found[mm[1]] = { adNo: mm[1], url: dl[d].href, score: 3 };
+    }
+    // リンクが無い作りのとき：数字だけの広告番号のセルと「詳細確認」が同じ行にあれば、詳細画面のURLを組み立てる
+    if (!Object.keys(found).length && /\/advertising\/?$/.test(location.pathname)) {
+      var all2 = document.querySelectorAll('td,th,div,span');
+      for (var q2 = 0; q2 < all2.length; q2++) {
+        var e2 = all2[q2];
+        if (e2.children.length) continue;
+        var t2 = (e2.textContent || '').replace(/\s+/g, '');
+        if (!/^\d{6,8}$/.test(t2) || found[t2]) continue;
+        var up = e2, ok2 = false;
+        for (var u = 0; u < 5 && up; u++) { up = up.parentElement; if (up && /詳細確認/.test(up.innerText || '') && (up.innerText.match(/\b\d{6,8}\b/g) || []).length === 1) { ok2 = true; break; } }
+        if (ok2) found[t2] = { adNo: t2, url: location.origin + '/advertising/detail/' + t2, score: 1 };
+      }
     }
     // 表の1列目に広告番号（数字だけ）が出ている一覧：行の中の「詳細確認」などのリンクを使う
     var trs = document.querySelectorAll('tbody tr');
@@ -810,14 +829,14 @@
   }
   var EMPTY = { isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
   function readPage() {
-    try { return readPage0(); } catch (e) { dbg('v5.5 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v5.6 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       var pn = document.getElementById(PANEL_ID);
-      dbg('v5.5 動作中\nURL：' + location.pathname + '\n詳細=' + info.isAd + ' 一覧の広告=' + info.ads.length + ' 応募者=' + info.isEntries + '\n社名=' + (info.company || '不明') + ' GAS=' + (gasUrl() ? '設定済' : '未設定') + '\nパネル=' + (pn ? '表示' : 'なし'));
-    } catch (e) { dbg('v5.5 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+      dbg('v5.6 動作中\nURL：' + location.pathname + '\n詳細=' + info.isAd + ' 一覧の広告=' + info.ads.length + ' 応募者=' + info.isEntries + '\n社名=' + (info.company || '不明') + ' GAS=' + (gasUrl() ? '設定済' : '未設定') + '\nパネル=' + (pn ? '表示' : 'なし'));
+    } catch (e) { dbg('v5.6 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -838,5 +857,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v5.5 loaded');
+  console.log('[Airwork → Google Sheets] v5.6 loaded');
 })();
