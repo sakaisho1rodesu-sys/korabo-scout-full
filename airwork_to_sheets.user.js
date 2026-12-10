@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v5.4
+// @name         Airwork → Google Sheets 自動転記 v5.5
 // @namespace    https://korabo.jp/airwork
-// @version      5.4
+// @version      5.5
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -239,7 +239,7 @@
     return { rows: rows, total: m ? toNum(m[1]) : rows.length };
   }
 
-  function readPage() {
+  function readPage0() {
     var text = document.body.innerText;
     var name = extractCampaignName();
     var am = name.match(/広告番号[：:]\s*(\d+)/);
@@ -686,7 +686,7 @@
     return t;
   }
 
-  function render(info) {
+  function render0(info) {
     var q = loadQ();
     var panel = document.getElementById(PANEL_ID);
     var showQueue = q && (q.running || q.done);
@@ -795,6 +795,31 @@
     setBtn(btn, '全' + info.ads.length + '件をまとめて保存', startBulk, false);
   }
 
+  /* ---------- 診断表示（画面の左下。動作の確認用） ---------- */
+  function dbg(t, bad) {
+    try {
+      var d = document.getElementById('airwork-gs-dbg');
+      if (!d) {
+        if (!document.body) return;
+        d = document.createElement('div'); d.id = 'airwork-gs-dbg';
+        d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483647;max-width:70vw;background:#fffbe6;color:#202124;border:1px solid #f0b400;border-radius:6px;padding:3px 7px;font:10px/1.4 -apple-system,sans-serif;white-space:pre-line;';
+        document.body.appendChild(d);
+      }
+      d.textContent = t; d.style.borderColor = bad ? '#d93025' : '#f0b400'; d.style.color = bad ? '#d93025' : '#202124';
+    } catch (e) {}
+  }
+  var EMPTY = { isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
+  function readPage() {
+    try { return readPage0(); } catch (e) { dbg('v5.5 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+  }
+  function render(info) {
+    try {
+      render0(info);
+      var pn = document.getElementById(PANEL_ID);
+      dbg('v5.5 動作中\nURL：' + location.pathname + '\n詳細=' + info.isAd + ' 一覧の広告=' + info.ads.length + ' 応募者=' + info.isEntries + '\n社名=' + (info.company || '不明') + ' GAS=' + (gasUrl() ? '設定済' : '未設定') + '\nパネル=' + (pn ? '表示' : 'なし'));
+    } catch (e) { dbg('v5.5 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+  }
+
   var timer = null;
   function schedule() {
     if (timer) return;
@@ -813,5 +838,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v5.4 loaded');
+  console.log('[Airwork → Google Sheets] v5.5 loaded');
 })();
