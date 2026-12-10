@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v5.3
+// @name         Airwork → Google Sheets 自動転記 v5.4
 // @namespace    https://korabo.jp/airwork
-// @version      5.3
+// @version      5.4
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -194,6 +194,20 @@
       var no = m[1];
       var score = direct ? 3 : (href.indexOf(no) !== -1 ? 2 : 1);
       if (!found[no] || score > found[no].score) found[no] = { adNo: no, url: href, score: score };
+    }
+    // 表の1列目に広告番号（数字だけ）が出ている一覧：行の中の「詳細確認」などのリンクを使う
+    var trs = document.querySelectorAll('tbody tr');
+    for (var j = 0; j < trs.length; j++) {
+      var c0 = trs[j].querySelector('td');
+      var no2 = c0 ? c0.innerText.replace(/\s+/g, '') : '';
+      if (!/^\d{5,9}$/.test(no2) || found[no2]) continue;
+      var ls = trs[j].querySelectorAll('a[href]'), pick = null;
+      for (var k = 0; k < ls.length; k++) {
+        if (!/^https?:/.test(ls[k].href || '')) continue;
+        if (/詳細/.test(ls[k].innerText) || ls[k].href.indexOf(no2) !== -1) { pick = ls[k]; break; }
+        if (!pick) pick = ls[k];
+      }
+      if (pick) found[no2] = { adNo: no2, url: pick.href, score: 2 };
     }
     return Object.keys(found).map(function (k) { return { adNo: found[k].adNo, url: found[k].url }; });
   }
@@ -799,5 +813,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v5.3 loaded');
+  console.log('[Airwork → Google Sheets] v5.4 loaded');
 })();
