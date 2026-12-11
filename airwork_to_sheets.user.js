@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v6.2
+// @name         Airwork → Google Sheets 自動転記 v6.3
 // @namespace    https://korabo.jp/airwork
-// @version      6.2
+// @version      6.3
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -333,6 +333,62 @@
   }
 
 
+
+  /* ---------- 会社の業種・職種（会社ごとに1回だけ選ぶ） ---------- */
+  var INDUSTRIES = ["農業、林業", "漁業", "鉱業、採石業、砂利採取業", "建設業", "製造業", "電気・ガス・熱供給・水道業", "情報通信業", "運輸業、郵便業", "卸売業、小売業", "金融業、保険業", "不動産業、物品賃貸業", "学術研究、専門・技術サービス業", "宿泊業、飲食サービス業", "生活関連サービス業、娯楽業", "教育、学習支援業", "医療、福祉", "複合サービス事業", "サービス業（他に分類されないもの）", "公務（他に分類されるものを除く）", "分類不能の産業"];
+  var JOBS = [{"l": "営業系", "m": ["法人営業", "個人営業", "ルート営業、代理店営業", "インサイドセールス、カウンターセールス、カスタマーサクセス", "IT・技術・システム営業", "メディカル営業（MR、医療機器営業）", "海外営業", "営業マネージャー・営業管理", "テレマーケティング、コールセンター運営", "人材コーディネーター、キャリアコンサルタント、人材系営業", "その他営業系"]}, {"l": "企画・事務・マーケティング・管理系", "m": ["経営幹部、経営企画、事業企画", "広告宣伝、PR、広報・IR", "営業企画、販促企画、商品企画", "Webマーケティング、リサーチ、分析", "経理、財務、会計、内部監査", "人事・労務、総務", "法務、特許・知財", "一般事務、営業事務、秘書、受付", "通訳、翻訳", "貿易、物流、購買、資材", "カスタマーサポート・ユーザーサポート", "その他企画・事務・管理系"]}, {"l": "販売・サービス系（ファッション、フード、小売）", "m": ["マーチャンダイザー、バイヤー、ディストリビューター", "スーパーバイザー、店舗開発（ファッション、流通・小売）", "スーパーバイザー、店舗開発（飲食・フード、アミューズメント）", "店長・店長候補（ファッション、流通・小売）", "店長・店長候補（飲食・フード、アミューズメント）", "販売・接客スタッフ、売り場担当", "ホールスタッフ、サービススタッフ", "調理師、シェフ、パティシエ、調理補助", "その他販売・サービス系"]}, {"l": "専門サービス系（医療、福祉、教育、その他）", "m": ["薬剤師・管理薬剤師、登録販売者", "医師、看護師、技師・技工士、カウンセラー", "医療事務、医療秘書", "福祉・介護施設運営", "福祉・介護スタッフ、栄養士", "教室長・スクール運営", "教員、講師、インストラクター", "ブライダル、葬祭系", "旅行系", "ホテル、旅館、宿泊施設系", "理美容・エステ・リラクゼーション系", "その他専門サービス系"]}, {"l": "専門職系（コンサルタント、金融、不動産）", "m": ["金融関連営業", "金融系専門職", "不動産関連営業", "不動産系専門職", "コンサルタント、リサーチャー、士業", "その他専門職系"]}, {"l": "クリエイティブ系", "m": ["Web系", "ゲーム系", "テレビ、映像、音響、芸能、イベント系", "広告、グラフィック系", "アパレル・ファッション系", "インテリア・空間・プロダクトデザイン系", "出版、印刷系", "その他クリエイティブ系"]}, {"l": "エンジニア系（IT・Web・ゲーム・通信）", "m": ["システム開発（Web・アプリ・オープン系）", "システム開発（汎用機系）", "システム開発（制御・組み込み系）", "システムコンサルタント、プリセールス", "インフラエンジニア（設計・構築）", "インフラエンジニア（運用・保守）", "通信インフラ設計・構築", "パッケージソフト・ミドルウェア開発", "社内SE", "テクニカルサポート、ヘルプデスク、品質管理", "研究開発・R&D", "その他エンジニア系（IT・Web・ゲーム・通信）"]}, {"l": "技術系（電気、電子、機械）", "m": ["回路・半導体・光学・システム設計", "制御設計", "機械・機構設計、金型設計、CAD・CAM", "生産・プロセス技術", "品質保証、品質管理、生産・製造管理", "セールスエンジニア、FAE", "サービスエンジニア", "評価・検査", "研究開発、特許", "生産・製造スタッフ", "その他、技術系（電気、電子、機械）"]}, {"l": "技術系（建築、土木）", "m": ["プランニング、測量、設計、積算", "施工管理、設備保守管理、環境保全", "研究開発、品質管理、特許", "その他技術系（建築、土木）"]}, {"l": "技術系（医薬、化学、素材、食品）", "m": ["化学、素材系", "食品、化粧品系", "医薬品、医療機器、バイオ系", "その他技術系（医薬、化学、素材、食品）"]}, {"l": "施設・設備管理、技能工、運輸・物流系", "m": ["施設・設備管理、警備、清掃系", "技能工・作業員（整備・製造・土木・電気・工事）", "運輸サービス、配送、倉庫系", "その他施設・設備管理、技能工、運輸・物流系"]}, {"l": "公務員、団体職員、その他", "m": ["公務員", "団体・NPO・学校法人職員"]}];
+  function profKey(c) { return 'airwork_prof_' + c; }
+  function loadProf(c) { try { var s = GM_getValue(profKey(c), ''); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+  function saveProfLocal(c, p) { try { GM_setValue(profKey(c), JSON.stringify(p)); } catch (e) {} }
+  function openProfileDialog(company, cur) {
+    return new Promise(function (resolve) {
+      var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;');
+      var bx = el('div', 'background:#fff;color:#202124;border-radius:10px;padding:14px;width:min(320px,88vw);font:13px/1.5 -apple-system,"Hiragino Sans",sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);');
+      bx.appendChild(el('div', 'font-weight:700;margin-bottom:2px;', '業種と職種を選んでください'));
+      bx.appendChild(el('div', 'font-size:11px;color:#5f6368;margin-bottom:8px;', company + '（会社ごとに1回）'));
+      var SEL = 'width:100%;margin:0 0 8px;padding:6px;font-size:13px;border:1px solid #dadce0;border-radius:6px;background:#fff;';
+      var mk = function (ph) { var s = el('select', SEL); s.appendChild(new Option(ph, '')); return s; };
+      var sI = mk('業種を選択'), sL = mk('職種（大分類）を選択'), sM = mk('職種（中分類）を選択');
+      INDUSTRIES.forEach(function (x) { sI.appendChild(new Option(x, x)); });
+      JOBS.forEach(function (j) { sL.appendChild(new Option(j.l, j.l)); });
+      var fillM = function (l, keep) {
+        sM.innerHTML = ''; sM.appendChild(new Option('職種（中分類）を選択', ''));
+        JOBS.forEach(function (j) { if (j.l === l) j.m.forEach(function (x) { sM.appendChild(new Option(x, x)); }); });
+        if (keep) sM.value = keep;
+      };
+      sL.onchange = function () { fillM(sL.value, ''); chk(); };
+      if (cur) { sI.value = cur.industry || ''; sL.value = cur.jobL || ''; fillM(sL.value, cur.jobM || ''); }
+      var row = el('div', 'display:flex;gap:8px;justify-content:flex-end;margin-top:4px;');
+      var later = el('button', 'padding:6px 12px;border:1px solid #dadce0;background:#fff;color:#5f6368;border-radius:6px;font-size:13px;cursor:pointer;', 'あとで');
+      var ok = el('button', 'padding:6px 14px;border:0;background:#1a73e8;color:#fff;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;', '保存');
+      var chk = function () { var v = sI.value && sL.value && sM.value; ok.disabled = !v; ok.style.opacity = v ? '1' : '.45'; };
+      sI.onchange = chk; sM.onchange = chk; chk();
+      var done = function (v) { ov.remove(); resolve(v); };
+      later.onclick = function () { done(null); };
+      ok.onclick = function () { done({ industry: sI.value, jobL: sL.value, jobM: sM.value }); };
+      row.appendChild(later); row.appendChild(ok);
+      bx.appendChild(sI); bx.appendChild(sL); bx.appendChild(sM); bx.appendChild(row);
+      ov.appendChild(bx); document.body.appendChild(ov);
+    });
+  }
+  async function saveProfile(company, p) {
+    await callGas({ action: 'profile', company_name: company, industry: p.industry, jobL: p.jobL, jobM: p.jobM });
+    saveProfLocal(company, p);
+  }
+  // 保存の前に、その会社の業種・職種が未登録のときだけ選んでもらう（「あとで」は7日間聞かない）
+  async function ensureProfile(company) {
+    try {
+      if (!company || loadProf(company)) return;
+      var sk = 'airwork_profsnooze_' + company;
+      if (Number(GM_getValue(sk, 0)) > Date.now()) return;
+      var r = await callGas({ action: 'profile_get', company_name: company });
+      if (r.profile && r.profile.industry) { saveProfLocal(company, r.profile); return; }
+      var p = await openProfileDialog(company, null);
+      if (p) await saveProfile(company, p);
+      else GM_setValue(sk, Date.now() + 7 * 86400000);
+    } catch (e) { console.warn('[Airwork GS] 業種・職種', e); }
+  }
+
   /* ---------- 広告に結びつく求人の原稿（プレビュー）を読み取って保存 ---------- */
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -493,6 +549,7 @@
     busy = true;
     lastResult = null;
     render(info);
+    await ensureProfile(info.company);
     var r = await doSave(info, false);
     lastResult = {
       adNo: info.adNo,
@@ -701,7 +758,15 @@
     var CFG_CSS = 'flex:1;padding:2px 0;font-size:10px;background:none;border:0;color:#5f6368;text-decoration:underline;cursor:pointer;';
     var b1 = el('button', CFG_CSS, 'GAS URLを変更'); b1.onclick = function () { if (askGas()) render(readPage()); };
     var b2 = el('button', CFG_CSS, 'シートURLを変更'); b2.onclick = function () { askSheet(); };
-    cfgRow.appendChild(b1); cfgRow.appendChild(b2);
+    var b3 = el('button', CFG_CSS, '業種・職種を変更');
+    b3.onclick = async function () {
+      var co = readPage().company;
+      if (!co) { alert('社名が判定できる画面（広告の詳細など）で操作してください'); return; }
+      var p = await openProfileDialog(co, loadProf(co));
+      if (p) { try { await saveProfile(co, p); } catch (e) { alert('保存できませんでした：' + e.message); } }
+    };
+    cfgRow.style.flexWrap = 'wrap';
+    cfgRow.appendChild(b1); cfgRow.appendChild(b2); cfgRow.appendChild(b3);
     var re = el('button', SUB_CSS, ''); re.id = PANEL_ID + '-re';
     var set = el('div', 'display:none;margin-top:6px;border-top:1px solid #e8eaed;padding-top:4px;'); set.id = PANEL_ID + '-set';
     set.appendChild(re); set.appendChild(autoRow); set.appendChild(cfgRow);
@@ -860,13 +925,13 @@
   }
   var EMPTY = { isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
   function readPage() {
-    try { return readPage0(); } catch (e) { dbg('v6.2 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v6.3 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v6.2 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v6.3 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -887,5 +952,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v6.2 loaded');
+  console.log('[Airwork → Google Sheets] v6.3 loaded');
 })();
