@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v6.0
+// @name         Airwork → Google Sheets 自動転記 v6.1
 // @namespace    https://korabo.jp/airwork
-// @version      6.0
+// @version      6.1
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -713,14 +713,22 @@
     return t;
   }
 
+  var lostAt = 0;
   function render0(info) {
     var q = loadQ();
     var panel = document.getElementById(PANEL_ID);
     var showQueue = q && q.running;   // 一括保存の実行中だけ、どのページでもパネルを出す（終わったあとは関係するページだけ）
-    if (!info.isAd && !info.isEntries && !info.ads.length && !showQueue) {
-      if (panel) panel.remove();
+    var pathAd = /\/advertising\/detail\/\d+/.test(location.pathname);   // 広告の詳細ページ（読み込み中でも出したままにする）
+    if (!info.isAd && !info.isEntries && !info.ads.length && !showQueue && !pathAd) {
+      // 画面の書き換えの途中で一瞬読み取れなくなっても、すぐには消さない（点滅の防止）
+      if (panel) {
+        if (!lostAt) lostAt = Date.now();
+        if (Date.now() - lostAt < 4000) { setTimeout(function () { schedule(); }, 1200); return; }
+        panel.remove();
+      }
       return;
     }
+    lostAt = 0;
     if (!panel) panel = buildPanel();
     var infoEl = document.getElementById(PANEL_ID + '-info');
     var btn = document.getElementById(PANEL_ID + '-btn');
@@ -747,6 +755,12 @@
       return;
     }
 
+    // 広告の詳細ページを読み込み中
+    if (pathAd && !info.isAd && !info.isEntries && !info.ads.length && !(q && q.running)) {
+      infoEl.textContent = '読み込み中…';
+      setBtn(btn, '読み込み中…', null, true);
+      return;
+    }
     // 一括保存の実行中
     if (q && q.running) {
       var cur = q.items[q.idx];
@@ -827,13 +841,13 @@
   }
   var EMPTY = { isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
   function readPage() {
-    try { return readPage0(); } catch (e) { dbg('v6.0 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v6.1 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v6.0 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v6.1 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -854,5 +868,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v6.0 loaded');
+  console.log('[Airwork → Google Sheets] v6.1 loaded');
 })();
