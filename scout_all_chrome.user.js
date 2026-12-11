@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v9.9
+// @name         【Chrome用】スカウト統合ツール v10.0
 // @namespace    co-llabo.scout-all
-// @version      9.9.0
+// @version      10.0.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1169,7 +1169,7 @@ window.__SF_EN_BY_TOOL__ = true;
     var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin'), h=panel.querySelector('#sfHead');
     if(b) b.style.display=mini?'none':'block';
     if(h){ Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
-    panel.style.width=mini?'auto':'580px'; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
+    panel.style.width=mini?'auto':'580px'; panel.style.minHeight=mini?'0':'120px'; panel.style.height=mini?'auto':''; panel.style.resize=mini?'none':'vertical'; panel.style.padding=mini?'0':''; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
     if(m){ m.textContent=mini?'絞':'−'; m.title=mini?'パネルを開く':'小さくする';
       m.style.cssText=mini?'cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1'
                           :'cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px'; }
@@ -2617,7 +2617,7 @@ window.__SF_EN_BY_TOOL__ = true;
     
     /* v8.3: iPadなど画面が狭いときは横幅を画面の半分までに抑える。最小化中はタイトルを1行に */
     /* v8.8: 最小化中は小さなアイコンだけにして、ページのボタンにかぶらないようにする */
-    panel.style.width = v ? 'auto' : 'min(680px, 50vw)';
+    panel.style.width = v ? 'auto' : 'min(680px, 50vw)'; panel.style.minHeight = v ? '0' : '120px'; panel.style.height = v ? 'auto' : ''; panel.style.resize = v ? 'none' : 'vertical';
     panel.style.minWidth = v ? '' : '420px';
     panel.style.borderRadius = v ? '50%' : '8px';
     panel.style.overflow = v ? 'hidden' : 'auto';
