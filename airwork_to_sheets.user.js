@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v7.1
+// @name         Airwork → Google Sheets 自動転記 v7.2
 // @namespace    https://korabo.jp/airwork
-// @version      7.1
+// @version      7.2
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -25,6 +25,7 @@
   // 接続先（GAS の URL とシートの URL）は公開リポジトリに載せない。パネルから入力して、この端末に保存する
   var GAS_KEY = 'airwork_cfg_gas';
   var SHEET_KEY = 'airwork_cfg_sheet';
+  var ADMIN_KEY = 'airwork_cfg_admin';
   function getCfg(k) { try { return GM_getValue(k, '') || ''; } catch (e) { return ''; } }
   function gasUrl() { return getCfg(GAS_KEY); }
   function sheetUrl() { return getCfg(SHEET_KEY); }
@@ -37,6 +38,7 @@
     return true;
   }
   function askGas() { return askCfg(GAS_KEY, 'GAS ウェブアプリの URL（/exec で終わるもの）', /^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/); }
+  function askAdmin() { return askCfg(ADMIN_KEY, '管理ページ（全企業の効果一覧）の URL（view=admin が入ったもの）', /^https:\/\/script\.google\.com\/\S*view=admin\S*$/); }
   function askSheet() { return askCfg(SHEET_KEY, 'スプレッドシートの URL', /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[^\s]+$/); }
   var MIN_KEY = 'airwork_panel_min';
   var AUTO_KEY = 'airwork_auto_on';
@@ -777,7 +779,12 @@
   function rememberGid(company, gid) {
     try { if (company && gid !== undefined && gid !== null) GM_setValue('airwork_gid_' + company, String(gid)); } catch (e) {}
   }
+  // 完了後は管理ページ（全企業の効果一覧）を開く
   function openSheet() {
+    if (!getCfg(ADMIN_KEY) && !askAdmin()) return;
+    window.open(getCfg(ADMIN_KEY), '_blank');
+  }
+  function openSheetRaw() {
     if (!sheetUrl() && !askSheet()) return;
     var SHEET_URL = sheetUrl(), url = SHEET_URL, company = extractCompanyName();
     try {
@@ -813,6 +820,7 @@
     var CFG_CSS = 'flex:1;padding:2px 0;font-size:10px;background:none;border:0;color:#5f6368;text-decoration:underline;cursor:pointer;';
     var b1 = el('button', CFG_CSS, 'GAS URLを変更'); b1.onclick = function () { if (askGas()) render(readPage()); };
     var b2 = el('button', CFG_CSS, 'シートURLを変更'); b2.onclick = function () { askSheet(); };
+    var b5 = el('button', CFG_CSS, '管理ページURLを変更'); b5.onclick = function () { askAdmin(); };
     var b3 = el('button', CFG_CSS, '業種・職種を変更');
     b3.onclick = async function () {
       var co = readPage().company;
@@ -821,7 +829,7 @@
       if (p) { try { await saveProfile(co, p); } catch (e) { alert('保存できませんでした：' + e.message); } }
     };
     cfgRow.style.flexWrap = 'wrap';
-    cfgRow.appendChild(b1); cfgRow.appendChild(b2); cfgRow.appendChild(b3);
+    cfgRow.appendChild(b1); cfgRow.appendChild(b2); cfgRow.appendChild(b3); cfgRow.appendChild(b5);
     var re = el('button', SUB_CSS, ''); re.id = PANEL_ID + '-re';
     var set = el('div', 'display:none;margin-top:6px;border-top:1px solid #e8eaed;padding-top:4px;'); set.id = PANEL_ID + '-set';
     set.appendChild(re); set.appendChild(autoRow); set.appendChild(cfgRow);
@@ -912,7 +920,7 @@
     if (q && q.done) {
       infoEl.textContent = summaryText(q);
       var okAny = q.results.some(function (r) { return r.ok; });
-      if (okAny) setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS); else setBtn(btn, '', null, false);
+      if (okAny) setBtn(btn, '完了　管理ページを開く', openSheet, false, DONE_CSS); else setBtn(btn, '', null, false);
       setBtn(sub, '閉じる', closeSummary, false);
       return;
     }
@@ -933,7 +941,7 @@
         infoEl.textContent = '応募者 ' + lastResult.count + '件を保存（' + lastResult.time + '）';
         infoEl.style.color = '#1e8e3e';
         infoEl.style.fontWeight = '600';
-        setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS);
+        setBtn(btn, '完了　管理ページを開く', openSheet, false, DONE_CSS);
         setBtn(reB, '再保存', function () { saveEntries(readPage(), false); }, busy, SUB_CSS);
         return;
       }
@@ -961,7 +969,7 @@
         infoEl.textContent = '広告 ' + info.adNo + '：' + lastResult.count + '日分を' + (dup ? '更新' : '保存') + '（' + lastResult.time + '）';
         infoEl.style.color = (dup && !lastResult.auto) ? '#b06000' : '#1e8e3e';
         infoEl.style.fontWeight = '600';
-        setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS);
+        setBtn(btn, '完了　管理ページを開く', openSheet, false, DONE_CSS);
         setBtn(reB, '再保存', saveOne, busy, SUB_CSS);
         return;
       }
@@ -999,13 +1007,13 @@
     return i;
   }
   function readPage1() {
-    try { return readPage0(); } catch (e) { dbg('v7.1 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v7.2 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v7.1 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v7.2 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -1026,5 +1034,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v7.1 loaded');
+  console.log('[Airwork → Google Sheets] v7.2 loaded');
 })();
