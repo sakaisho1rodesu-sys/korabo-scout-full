@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.1
+// @name         【Chrome用】スカウト統合ツール v10.2
 // @namespace    co-llabo.scout-all
 // @version      10.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
@@ -1457,26 +1457,7 @@ window.__SF_EN_BY_TOOL__ = true;
       +(n<want?('　／　条件に合う人が '+n+'名しかいませんでした'):''), '#0b8a5b');
   };
 
-  /* v9.7: ページ側の「一括チェック」（全選択）を押したときも、外国籍・性別なしの人のチェックは自動で外す。
-     候補者の行の中のチェック（個別に手で入れたもの）は触らない。 */
-  document.addEventListener('click', function(ev){
-    try{
-      if(!LIST.length || (panel && panel.contains(ev.target))) return;
-      var t=ev.target; if(!t || !t.closest) return;
-      var hit=t.closest('input[type=checkbox],label,button,a,[onclick]'); if(!hit) return;
-      if(LIST.some(function(r){ return r.el && r.el.contains(t); })) return;
-      /* v9.9: ページ側の一括チェックは外国籍も含めてそのまま全員に入れる。
-         ただし絞り込みで画面から隠している人（対象外）のチェックだけは外す。 */
-      setTimeout(function(){
-        if(!scan()) return;
-        var inView={}; VIEW.forEach(function(r){ inView[r.id||r.no||'']=1; });
-        var off=0;
-        LIST.forEach(function(r){ if(r.el && r.el.style.display==='none' && isChecked(r)){ if(setCheck(r,false)) off++; } });
-        render();
-        if(off) log('一括チェックは表示中の人だけに入れました（隠れている対象外の '+off+'名は外しました。画面のチェック '+pageChecked()+'名）');
-      }, 400);
-    }catch(e){}
-  }, true);
+  /* v10.2: ページ側の一括チェックへの後追い処理はやめた（マイナビは mnPatchCheckAll が表示中の人だけにチェックする） */
   /* v9.9: 対象外（絞り込みで外れた人）だけにチェック。削除用に、その人たちを表示に戻して見えるようにする */
   q('#sfOutChk').onclick=function(){
     if(!LIST.length){ log('先に STEP2 の「このページで絞り込み」を押してください','#c0392b'); return; }
