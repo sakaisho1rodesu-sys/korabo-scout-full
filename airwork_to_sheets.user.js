@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v7.0
+// @name         Airwork → Google Sheets 自動転記 v7.1
 // @namespace    https://korabo.jp/airwork
-// @version      7.0
+// @version      7.1
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -988,20 +988,30 @@
     try { var d = document.getElementById('airwork-gs-dbg'); if (d) d.remove(); } catch (e) {}
   }
   var EMPTY = { isJobs: false, jobs: [], isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
+  // 有料広告のページでは、画面の書き換え中に一瞬読めなくなっても直前の表示を保つ（ボタンの点滅防止）
+  var good = { path: '', info: null };
   function readPage() {
-    try { return readPage0(); } catch (e) { dbg('v7.0 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    var i = readPage1();
+    var adPath = /^\/advertising/.test(location.pathname);
+    var ok = i.isAd || i.isEntries || i.isJobs || i.ads.length;
+    if (ok) { good = { path: location.pathname, info: i }; return i; }
+    if (adPath && good.info && good.path === location.pathname) return good.info;
+    return i;
+  }
+  function readPage1() {
+    try { return readPage0(); } catch (e) { dbg('v7.1 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v7.0 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v7.1 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
   function schedule() {
     if (timer) return;
-    timer = setTimeout(function () { timer = null; render(readPage()); }, 300);
+    timer = setTimeout(function () { timer = null; if (!busy) render(readPage()); }, 300);
   }
 
   render(readPage());
@@ -1016,5 +1026,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v7.0 loaded');
+  console.log('[Airwork → Google Sheets] v7.1 loaded');
 })();
