@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.0
+// @name         【Chrome用】スカウト統合ツール v10.1
 // @namespace    co-llabo.scout-all
-// @version      10.0.0
+// @version      10.1.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1168,8 +1168,11 @@ window.__SF_EN_BY_TOOL__ = true;
   function applyMini(mini){
     var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin'), h=panel.querySelector('#sfHead');
     if(b) b.style.display=mini?'none':'block';
-    if(h){ Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
-    panel.style.width=mini?'auto':'580px'; panel.style.minHeight=mini?'0':'120px'; panel.style.height=mini?'auto':''; panel.style.resize=mini?'none':'vertical'; panel.style.padding=mini?'0':''; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
+    /* v10.1: 最小化中は見出し以外の要素をすべて隠す（縦長の楕円になるのを防ぐ） */
+    Array.prototype.forEach.call(panel.children,function(c){ if(c!==h && c!==b){ if(mini){ if(c.dataset.miniHid!=='1'){ c.dataset.miniDisp=c.style.display||''; c.dataset.miniHid='1'; } c.style.display='none'; } else if(c.dataset.miniHid==='1'){ c.style.display=c.dataset.miniDisp||''; c.dataset.miniHid=''; } } });
+    if(mini){ panel.style.maxHeight='none'; panel.style.top=panel.style.top||'60px'; } else { panel.style.maxHeight='70vh'; }
+    if(h){ h.style.position=mini?'static':'sticky';  Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
+    panel.style.width=mini?'26px':'580px'; panel.style.boxSizing='content-box'; panel.style.minHeight=mini?'0':'120px'; panel.style.height=mini?'26px':''; panel.style.resize=mini?'none':'vertical'; panel.style.padding=mini?'0':''; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
     if(m){ m.textContent=mini?'絞':'−'; m.title=mini?'パネルを開く':'小さくする';
       m.style.cssText=mini?'cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1'
                           :'cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px'; }
