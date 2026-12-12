@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v10.1
 // @namespace    co-llabo.scout-all
-// @version      10.1.0
+// @version      10.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -819,7 +819,7 @@ window.__SF_EN_BY_TOOL__ = true;
     if(ADP.hasGaku){
       var h=foreignHint(r.gaku);
       if(h) return h;
-      if(r.lang && !/^-+$/.test(r.lang)) return 'その他言語 '+String(r.lang).slice(0,10);
+      /* 語学（韓国語など）だけでは外国籍扱いにしない。日本人の学習者も多いため */
       if(!r.gaku || /^-+$/.test(r.gaku)) return '学歴の記載なし';
     }else{
       var hg=foreignHint(r.gaku||'');
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='7.10';   /* build.py が差し込む */
+  var VER='10.2';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
