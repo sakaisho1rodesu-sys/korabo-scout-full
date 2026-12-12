@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v6.4
+// @name         Airwork → Google Sheets 自動転記 v7.0
 // @namespace    https://korabo.jp/airwork
-// @version      6.4
+// @version      7.0
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -258,13 +258,29 @@
     return { rows: rows, total: m ? toNum(m[1]) : rows.length };
   }
 
+  // 求人一覧ページ（/job_offers）の求人番号
+  function isJobListPage() { return /^\/job_offers\/?$/.test(location.pathname); }
+  function extractJobList() {
+    var rows = [], seen = {};
+    Array.prototype.forEach.call(document.querySelectorAll('tbody tr'), function (tr) {
+      var m = tr.innerText.match(/\[(\d{6,})\]\s*([^\n]*)/);
+      if (!m || seen[m[1]]) return;
+      seen[m[1]] = 1;
+      rows.push({ jobId: m[1], title: m[2].trim(), status: (tr.innerText.match(/掲載中|未掲載|掲載終了|掲載停止/) || [''])[0] });
+    });
+    return rows;
+  }
+
   function readPage0() {
     var text = document.body.innerText;
     var name = extractCampaignName();
     var am = name.match(/広告番号[：:]\s*(\d+)/);
     var isAd = !!am && isAdDetailPage(text);
     var isEn = !isAd && isEntriesPage();
+    var isJobs = !isAd && !isEn && isJobListPage();
     return {
+      isJobs: isJobs,
+      jobs: isJobs ? extractJobList() : [],
       isEntries: isEn,
       entries: isEn ? extractEntries() : null,
       isAd: isAd,
@@ -575,6 +591,34 @@
     render(readPage());
   }
 
+  var jobProg = '';
+  async function saveJobList(info) {
+    if (busy) return;
+    busy = true; lastResult = null; jobProg = '';
+    var cnt = { saved: 0, same: 0, linked: 0, ng: 0 }, list = info.jobs.slice(), co = info.company;
+    render(info);
+    for (var i = 0; i < list.length; i++) {
+      jobProg = (i + 1) + ' / ' + list.length; render(readPage());
+      try {
+        var j = list[i], kbx = await awPreview(j.jobId);
+        if (!kbx || !kbx.sections.length) { cnt.ng++; continue; }
+        var pdfCo = /こらぼ/.test(kbx.company || '') ? co : (kbx.company || co);
+        kbx.company = '';
+        var job = kbx.title.split(/[／/]/)[0].replace(/^【[^】]*】/, '').trim();
+        var r = await callGas({
+          action: 'manuscript', company_name: co, adNo: 'job', jobId: j.jobId, ended: false,
+          hash: hashOf(JSON.stringify({ t: kbx.title, s: kbx.sections.map(function (sc) { return { title: sc.title, items: sc.items.map(function (it) { return { label: it.label, body: it.body }; }) }; }), g: kbx.tags })),
+          pdf_company: pdfCo, job_title: job, kbx: kbx
+        });
+        cnt[r.manuscript] = (cnt[r.manuscript] || 0) + 1;
+      } catch (e) { console.warn('[Airwork GS] 求人原稿', e); cnt.ng++; }
+    }
+    lastResult = { adNo: 'jobs', ok: !cnt.ng, time: nowHM(),
+      text: '求人原稿 ' + list.length + '件（新規 ' + cnt.saved + '／変更なし ' + cnt.same + '／既存に紐づけ ' + cnt.linked + (cnt.ng ? '／失敗 ' + cnt.ng : '') + '）' + nowHM() };
+    busy = false; jobProg = '';
+    render(readPage());
+  }
+
   async function saveEntries(info, auto) {
     if (busy) return;
     busy = true;
@@ -814,7 +858,7 @@
     var panel = document.getElementById(PANEL_ID);
     var showQueue = q && q.running;   // 一括保存の実行中だけ、どのページでもパネルを出す（終わったあとは関係するページだけ）
     var pathAd = /\/advertising\/detail\/\d+/.test(location.pathname);   // 広告の詳細ページ（読み込み中でも出したままにする）
-    if (!info.isAd && !info.isEntries && !info.ads.length && !showQueue && !pathAd) {
+    if (!info.isAd && !info.isEntries && !info.isJobs && !info.ads.length && !showQueue && !pathAd) {
       // 画面の書き換えの途中で一瞬読み取れなくなっても、すぐには消さない（点滅の防止）
       if (panel) {
         if (!lostAt) lostAt = Date.now();
@@ -870,6 +914,15 @@
       var okAny = q.results.some(function (r) { return r.ok; });
       if (okAny) setBtn(btn, '完了　シートを開く', openSheet, false, DONE_CSS); else setBtn(btn, '', null, false);
       setBtn(sub, '閉じる', closeSummary, false);
+      return;
+    }
+    // 求人一覧ページ：一覧の求人原稿を保存
+    if (info.isJobs) {
+      var doneJ = lastResult && lastResult.adNo === 'jobs';
+      infoEl.textContent = busy && jobProg ? '原稿を保存中 ' + jobProg + '\nタブは閉じないでください'
+        : ['社名：' + (info.company || '判定できません（右上の会社名が見える画面で）'), '求人 ' + info.jobs.length + '件（このページ）'].join('\n');
+      setBtn(btn, busy ? '保存中…' : '求人原稿を保存', function () { saveJobList(readPage()); }, busy || !info.company || !info.jobs.length);
+      if (doneJ) { res.textContent = lastResult.text; res.style.color = lastResult.ok ? '#1e8e3e' : '#d93025'; }
       return;
     }
     // 応募者一覧ページ
@@ -934,15 +987,15 @@
   function dbg() {
     try { var d = document.getElementById('airwork-gs-dbg'); if (d) d.remove(); } catch (e) {}
   }
-  var EMPTY = { isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
+  var EMPTY = { isJobs: false, jobs: [], isEntries: false, entries: null, isAd: false, adNo: '', name: '', company: null, meta: { start_date: '', end_date: '', status: '' }, daily: { rows: [], total: null, expected: 0 }, ads: [] };
   function readPage() {
-    try { return readPage0(); } catch (e) { dbg('v6.4 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v7.0 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v6.4 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v7.0 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -963,5 +1016,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v6.4 loaded');
+  console.log('[Airwork → Google Sheets] v7.0 loaded');
 })();
