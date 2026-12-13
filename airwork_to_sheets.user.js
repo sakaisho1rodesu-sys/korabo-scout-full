@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Airwork → Google Sheets 自動転記 v7.2
+// @name         Airwork → Google Sheets 自動転記 v7.3
 // @namespace    https://korabo.jp/airwork
-// @version      7.2
+// @version      7.3
 // @description  広告詳細ページ・応募者一覧：開くと自動保存（ボタンでも保存可）／広告一覧ページ：全広告を順に開いて一括保存（社名タブに広告ごとの日別レポートを作成）
 // @author       Korabo
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/airwork_to_sheets.user.js
@@ -917,7 +917,7 @@
       return;
     }
     // 一括保存の結果
-    if (q && q.done) {
+    if (q && q.done && !info.isAd && !info.isEntries && !info.isJobs) {   // 一括保存の結果は一覧ページだけに出す（広告ページでは再保存できるように）
       infoEl.textContent = summaryText(q);
       var okAny = q.results.some(function (r) { return r.ok; });
       if (okAny) setBtn(btn, '完了　管理ページを開く', openSheet, false, DONE_CSS); else setBtn(btn, '', null, false);
@@ -1007,13 +1007,13 @@
     return i;
   }
   function readPage1() {
-    try { return readPage0(); } catch (e) { dbg('v7.2 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
+    try { return readPage0(); } catch (e) { dbg('v7.3 読み取りエラー：' + (e && e.message), true); console.error('[Airwork GS]', e); return EMPTY; }
   }
   function render(info) {
     try {
       render0(info);
       dbg();
-    } catch (e) { dbg('v7.2 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
+    } catch (e) { dbg('v7.3 表示エラー：' + (e && e.message), true); console.error('[Airwork GS]', e); }
   }
 
   var timer = null;
@@ -1034,5 +1034,5 @@
   setInterval(bulkTick, 1000);
   setInterval(autoTick, 1000);
 
-  console.log('[Airwork → Google Sheets] v7.2 loaded');
+  console.log('[Airwork → Google Sheets] v7.3 loaded');
 })();
