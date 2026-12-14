@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v10.3
 // @namespace    co-llabo.scout-all
-// @version      10.4.0
+// @version      10.5.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.4';   /* build.py が差し込む */
+  var VER='10.5';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1039,7 +1039,7 @@ window.__SF_EN_BY_TOOL__ = true;
   var chipOff=el('span','background:rgba(255,255,255,.28);padding:1px 9px;border-radius:9px;font-size:11px;cursor:pointer;white-space:nowrap;flex:none','解除');
   chipOff.id='sfChipOff';
   chipOff.title='この画面だけ絞り込みを止めて、全員を表示に戻します';
-  chip.appendChild(chipLab); chip.appendChild(chipOff);
+  chip.appendChild(el('span','font-size:18px;line-height:1;flex:none','✉')); chip.appendChild(chipLab); chip.appendChild(chipOff);
   document.body.appendChild(chip);
   /* 前に動かした位置があれば、そこに戻す */
   (function(){
@@ -1162,7 +1162,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.style.display=open?'block':'none';
     chip.style.display=open?'none':'flex';
     var b=panel.querySelector('#sfBody'), m=panel.querySelector('#sfMin');
-    if(b){ applyMini(wantMin()); }
+    if(b){ applyMini(false); }  /* v10.5: 最小化アイコンは廃止。小さくすると右下の✉に戻る */
   }
   /* v8.9: 最小化中は小さな丸いアイコンだけにする（ページのボタンにかぶらないように） */
   function applyMini(mini){
@@ -1588,10 +1588,7 @@ window.__SF_EN_BY_TOOL__ = true;
   };
 
   q('#sfMin').onclick=function(){
-    var b=q('#sfBody');
-    var on=(b.style.display==='none');   /* いま小さい状態なら開く */
-    applyMini(!on);
-    setWantMin(!on);
+    setWantMin(false); setWantOpen(false); syncVisible(true);
   };
   /* v8.9: 下側にも大きめの最小化ボタン（iPadで押しやすく） */
   (function(){
@@ -2119,6 +2116,19 @@ window.__SF_EN_BY_TOOL__ = true;
         +'<div id="_mnx_body" style="flex:1;overflow:auto;padding:0 4px"></div>';
       document.body.appendChild(xp);
       xp.querySelector('#_mnx_close').onclick=function(){ xp.style.display='none'; };
+      /* v10.5: 縮小で右下の✉に。✉を押すと一覧に戻る */
+      (function(){
+        var cl=xp.querySelector('#_mnx_close');
+        var mn=document.createElement('span'); mn.textContent='− 縮小'; mn.title='小さくする（右下の✉で戻せます）';
+        mn.style.cssText='cursor:pointer;padding:4px 10px;background:rgba(255,255,255,.25);border-radius:4px;font-size:13px';
+        cl.parentNode.insertBefore(mn, cl);
+        var ic=document.createElement('div'); ic.textContent='✉ 抽出リスト'; ic.title='全ページ抽出の一覧を開く';
+        ic.style.cssText='position:fixed;right:16px;bottom:70px;z-index:2147483000;background:#f57c00;color:#fff;padding:10px 16px;border-radius:22px;font-size:15px;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;font-family:sans-serif';
+        document.body.appendChild(ic);
+        mn.onclick=function(){ xp.style.display='none'; ic.style.display='block'; };
+        ic.onclick=function(){ ic.style.display='none'; xp.style.display='flex'; };
+        cl.addEventListener('click',function(){ ic.style.display='none'; });
+      })();
       xp.querySelector('#_mnx_all').onclick=function(){ qsa('._mnx_row', xp).forEach(function(c){ c.checked=true; }); xCount(); saveXSel(xChecked()); };
       xp.querySelector('#_mnx_none').onclick=function(){ qsa('._mnx_row', xp).forEach(function(c){ c.checked=false; }); xCount(); saveXSel(xChecked()); };
       var last=-1;
@@ -2594,6 +2604,8 @@ window.__SF_EN_BY_TOOL__ = true;
   function showPanel(){ if(!panel) return; panel.style.display='block'; var lc=document.getElementById('ensbaLauncher'); if(lc) lc.style.display='none'; }
   function hidePanel(){ if(!panel) return; panel.style.display='none'; var lc=document.getElementById('ensbaLauncher'); if(lc) lc.style.display='flex'; }
   function setMinimized(v){
+    /* v10.5: 最小化＝パネルを閉じて右下の✉に戻す */
+    if(v){ saveMin(false); hidePanel(); return; }
     if(!panel) return;
     var body=document.getElementById('ensbaBody');
     var btn=document.getElementById('ensbaMinBtn');
