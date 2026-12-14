@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.7
+// @name         【Chrome用】スカウト統合ツール v10.8
 // @namespace    co-llabo.scout-all
-// @version      10.7.0
+// @version      10.8.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.7';   /* build.py が差し込む */
+  var VER='10.8';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1030,8 +1030,8 @@ window.__SF_EN_BY_TOOL__ = true;
 
   /* 右下のボタンの位置。dodaダイレクトは画面右下に媒体側のボタンがあり重なるため、
      dodaだけ左下を初期位置にする。どの媒体でもボタンをつかんで動かせ、置いた場所は覚える。 */
-  var CHIP_KEY='scoutFilterChipPos_'+ADP.site;
-  var chipSide=(ADP.site==='doda')?'left:14px':'right:14px';
+  var CHIP_KEY='scoutFilterChipPos2_'+ADP.site;  /* v10.8: 初期位置を右下にそろえたため、前の位置は使わない */
+  var chipSide='right:14px';  /* v10.8: どの媒体も右下 */
   var chip=el('div','position:fixed;bottom:14px;'+chipSide+';z-index:2147483646;background:'+ADP.color+';color:#fff;padding:5px 12px;border-radius:16px;font-family:sans-serif;font-size:13px;line-height:1.3;font-weight:bold;white-space:nowrap;max-width:min(420px,calc(100vw - 28px));cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;align-items:center;gap:8px');
   chip.title='クリックでパネルを開きます（ドラッグで移動できます）';
   /* v5.0：右下のボタンに「解除」を付けた。この画面だけ絞り込みを止めて全員を表示に戻す */
