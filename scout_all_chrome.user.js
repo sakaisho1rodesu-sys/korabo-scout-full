@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.9
+// @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      10.9.0
+// @version      11.0.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.9';   /* build.py が差し込む */
+  var VER='11.0';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1030,9 +1030,9 @@ window.__SF_EN_BY_TOOL__ = true;
 
   /* 右下のボタンの位置。dodaダイレクトは画面右下に媒体側のボタンがあり重なるため、
      dodaだけ左下を初期位置にする。どの媒体でもボタンをつかんで動かせ、置いた場所は覚える。 */
-  var CHIP_KEY='scoutFilterChipPos2_'+ADP.site;  /* v10.8: 初期位置を右下にそろえたため、前の位置は使わない */
+  var CHIP_KEY='scoutFilterChipPos3_'+ADP.site;  /* v10.8: 初期位置を右下にそろえたため、前の位置は使わない */
   var chipSide='right:14px';  /* v10.8: どの媒体も右下 */
-  var chip=el('div','position:fixed;bottom:14px;'+chipSide+';z-index:2147483646;background:'+ADP.color+';color:#fff;padding:5px 12px;border-radius:16px;font-family:sans-serif;font-size:13px;line-height:1.3;font-weight:bold;white-space:nowrap;max-width:min(420px,calc(100vw - 28px));cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;align-items:center;gap:8px');
+  var chip=el('div','position:fixed;bottom:'+(ADP.site==='doda'?'110px':'14px')+';'+chipSide+';z-index:2147483646;background:'+ADP.color+';color:#fff;padding:5px 12px;border-radius:16px;font-family:sans-serif;font-size:13px;line-height:1.3;font-weight:bold;white-space:nowrap;max-width:min(420px,calc(100vw - 28px));cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;align-items:center;gap:8px');
   chip.title='クリックでパネルを開きます（ドラッグで移動できます）'; chip.style.padding='6px 12px';
   /* v5.0：右下のボタンに「解除」を付けた。この画面だけ絞り込みを止めて全員を表示に戻す */
   var chipLab=el('span','min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap','スカウト絞り込み');
@@ -1687,7 +1687,7 @@ window.__SF_EN_BY_TOOL__ = true;
     var host=findBulkControl();
     if(!host || !host.parentElement) return;
     if(!sideBtn){
-      sideBtn=el('button','padding:4px 12px;background:'+ADP.color+';color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;vertical-align:middle;font-family:sans-serif','絞り込み後にチェック');
+      sideBtn=el('button','white-space:nowrap;flex:none;width:auto;padding:4px 12px;background:'+ADP.color+';color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;vertical-align:middle;font-family:sans-serif','絞り込み後にチェック');
       sideBtn.id='sfSideBtn';
       sideBtn.type='button';
       sideBtn.title='絞り込みに残った人だけにチェックを入れます（要確認の人は外します）';
