@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v10.3
 // @namespace    co-llabo.scout-all
-// @version      10.3.0
+// @version      10.4.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.3';   /* build.py が差し込む */
+  var VER='10.4';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1172,9 +1172,9 @@ window.__SF_EN_BY_TOOL__ = true;
     Array.prototype.forEach.call(panel.children,function(c){ if(c!==h && c!==b){ if(mini){ if(c.dataset.miniHid!=='1'){ c.dataset.miniDisp=c.style.display||''; c.dataset.miniHid='1'; } c.style.display='none'; } else if(c.dataset.miniHid==='1'){ c.style.display=c.dataset.miniDisp||''; c.dataset.miniHid=''; } } });
     if(mini){ panel.style.maxHeight='none'; panel.style.top=panel.style.top||'60px'; } else { panel.style.maxHeight='70vh'; }
     if(h){ h.style.position=mini?'static':'sticky';  Array.prototype.forEach.call(h.children,function(c){ if(c.id!=='sfMin') c.style.display=mini?'none':''; }); h.style.padding=mini?'0':'8px 10px'; h.style.borderRadius=mini?'50%':'5px 5px 0 0'; }
-    panel.style.width=mini?'26px':'580px'; panel.style.boxSizing='content-box'; panel.style.minHeight=mini?'0':'120px'; panel.style.height=mini?'26px':''; panel.style.resize=mini?'none':'vertical'; panel.style.padding=mini?'0':''; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
+    panel.style.width=mini?"50px":'580px'; panel.style.boxSizing='content-box'; panel.style.minHeight=mini?'0':'120px'; panel.style.height=mini?"50px":''; panel.style.resize=mini?'none':'vertical'; panel.style.padding=mini?'0':''; panel.style.borderRadius=mini?'50%':'8px'; panel.style.borderWidth=mini?'1px':'2px'; panel.style.boxShadow=mini?'0 1px 4px rgba(0,0,0,.3)':'0 6px 24px rgba(0,0,0,.25)'; panel.style.overflowY=mini?'hidden':'auto';
     if(m){ m.textContent=mini?'絞':'−'; m.title=mini?'パネルを開く':'小さくする';
-      m.style.cssText=mini?'cursor:pointer;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1'
+      m.style.cssText=mini?'cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:bold;line-height:1'
                           :'cursor:pointer;padding:2px 8px;font-size:16px;line-height:1;background:rgba(255,255,255,.25);border-radius:4px;margin-left:4px'; }
   }
   syncVisible(false);
@@ -2609,8 +2609,8 @@ window.__SF_EN_BY_TOOL__ = true;
     var cb=document.getElementById('ensbaCloseBtn'); if(cb) cb.style.display = v ? 'none' : '';
     var ub=document.getElementById('ensbaUnBtn'); if(ub) ub.style.display = v ? 'none' : '';
     var hd=document.getElementById('ensbaHead'); if(hd) hd.style.padding = v ? '0' : '8px 10px';
-    if(btn){ btn.style.width = v ? '24px' : ''; btn.style.height = v ? '24px' : ''; btn.style.display='flex'; btn.style.alignItems='center'; btn.style.justifyContent='center';
-      btn.style.padding = v ? '0' : '2px 8px'; btn.style.background = v ? 'transparent' : 'rgba(255,255,255,.25)'; btn.style.fontSize = v ? '11px' : '16px';
+    if(btn){ btn.style.width = v ? "48px" : ""; btn.style.height = v ? "48px" : ''; btn.style.display='flex'; btn.style.alignItems='center'; btn.style.justifyContent='center';
+      btn.style.padding = v ? '0' : '2px 8px'; btn.style.background = v ? 'transparent' : 'rgba(255,255,255,.25)'; btn.style.fontSize = v ? "20px" : '16px';
       btn.textContent = v ? 'エ' : '―'; btn.title = v ? 'パネルを開く' : '最小化'; }
     saveMin(v);
     setTimeout(fitInView, 0);
