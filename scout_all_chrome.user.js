@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.8
+// @name         【Chrome用】スカウト統合ツール v10.9
 // @namespace    co-llabo.scout-all
-// @version      10.8.0
+// @version      10.9.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.8';   /* build.py が差し込む */
+  var VER='10.9';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1033,7 +1033,7 @@ window.__SF_EN_BY_TOOL__ = true;
   var CHIP_KEY='scoutFilterChipPos2_'+ADP.site;  /* v10.8: 初期位置を右下にそろえたため、前の位置は使わない */
   var chipSide='right:14px';  /* v10.8: どの媒体も右下 */
   var chip=el('div','position:fixed;bottom:14px;'+chipSide+';z-index:2147483646;background:'+ADP.color+';color:#fff;padding:5px 12px;border-radius:16px;font-family:sans-serif;font-size:13px;line-height:1.3;font-weight:bold;white-space:nowrap;max-width:min(420px,calc(100vw - 28px));cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;align-items:center;gap:8px');
-  chip.title='クリックでパネルを開きます（ドラッグで移動できます）';
+  chip.title='クリックでパネルを開きます（ドラッグで移動できます）'; chip.style.padding='6px 12px';
   /* v5.0：右下のボタンに「解除」を付けた。この画面だけ絞り込みを止めて全員を表示に戻す */
   var chipLab=el('span','min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap','スカウト絞り込み');
   var chipOff=el('span','background:rgba(255,255,255,.28);padding:1px 9px;border-radius:9px;font-size:11px;cursor:pointer;white-space:nowrap;flex:none','解除');
@@ -1139,7 +1139,7 @@ window.__SF_EN_BY_TOOL__ = true;
         return;
       }
       panel.style.display='none';
-      chipLab.textContent=(preName()?preName()+'　':'')+'絞り込み停止中（クリックで再開）';
+      chipLab.textContent='再開'; chipLab.style.display='';  /* v10.9: 停止中は「✉ 再開」だけ */
       setTabTitle((preName()?preName()+' ':'')+'解除中');
       chipOff.style.display='none';
       chip.style.display='flex'; chip.style.background='#8a94a0';
@@ -1147,7 +1147,7 @@ window.__SF_EN_BY_TOOL__ = true;
       var sw3=document.getElementById('sfSideWrap'); if(sw3) sw3.style.display='none';
       return;
     }
-    chip.style.background=ADP.color; chipOff.style.display='';
+    chip.style.background=ADP.color; chipOff.style.display='none'; chipLab.style.display='none';  /* v10.9: ふだんは✉だけ。解除はパネル上部で */
     var sw2=document.getElementById('sfSideWrap'); if(sw2) sw2.style.display='block';
     if(!hasList && !force){
       panel.style.display='none';
