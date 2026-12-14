@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v10.6
+// @name         【Chrome用】スカウト統合ツール v10.7
 // @namespace    co-llabo.scout-all
-// @version      10.6.0
+// @version      10.7.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='10.6';   /* build.py が差し込む */
+  var VER='10.7';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1590,9 +1590,9 @@ window.__SF_EN_BY_TOOL__ = true;
   q('#sfMin').onclick=function(){
     setWantMin(false); setWantOpen(false); syncVisible(true);
   };
-  /* v10.6: dodaダイレクトは「✉→開く→✉の位置で縮小」。パネルは✉のすぐ上に開き、
+  /* v10.6〜: 「✉→開く→✉の位置で縮小」。パネルは✉のすぐ上に開き、
      開いている間は✉と同じ場所に「✉ 縮小」ボタンを出す。押すと元の✉に戻る */
-  if(ADP.site==='doda'){
+  if(true){  /* v10.7: エン転職ダイレクト・マイナビ・dodaで共通 */
     var sfFab=el('div','position:fixed;z-index:2147483647;background:'+ADP.color+';color:#fff;padding:5px 12px;border-radius:16px;font-family:sans-serif;font-size:13px;line-height:1.3;font-weight:bold;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;align-items:center;gap:6px');
     sfFab.id='sfShrinkFab'; sfFab.title='パネルを小さくして✉に戻します';
     sfFab.innerHTML='<span style="font-size:18px;line-height:1">✉</span><span>縮小</span>';
@@ -2633,8 +2633,33 @@ window.__SF_EN_BY_TOOL__ = true;
   /* ===== パネルの表示／最小化 ===== */
   function loadMin(){ try{ return localStorage.getItem(MIN_KEY)==='1'; }catch(e){ return false; } }
   function saveMin(v){ try{ localStorage.setItem(MIN_KEY, v?'1':'0'); }catch(e){} }
-  function showPanel(){ if(!panel) return; panel.style.display='block'; var lc=document.getElementById('ensbaLauncher'); if(lc) lc.style.display='none'; }
-  function hidePanel(){ if(!panel) return; panel.style.display='none'; var lc=document.getElementById('ensbaLauncher'); if(lc) lc.style.display='flex'; }
+  /* v10.7: ✉→パネルを✉の上に開く→✉の位置の「✉ 縮小」で元に戻す */
+  var ensFabPos=null;
+  function ensFab(){
+    var f=document.getElementById('ensbaShrinkFab'); if(f) return f;
+    f=el('div','position:fixed;z-index:2147483647;background:'+M.color+';color:#fff;padding:6px 12px;border-radius:18px;font-family:sans-serif;font-size:13px;font-weight:bold;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;align-items:center;gap:6px');
+    f.id='ensbaShrinkFab'; f.title='パネルを小さくして✉に戻します';
+    f.innerHTML='<span style="font-size:18px;line-height:1">✉</span><span>縮小</span>';
+    f.onclick=function(){ hidePanel(); saveMin(false); };
+    document.body.appendChild(f); return f;
+  }
+  function showPanel(){ if(!panel) return;
+    var lc=document.getElementById('ensbaLauncher');
+    if(lc && lc.style.display!=='none'){ var rc=lc.getBoundingClientRect(); if(rc.width) ensFabPos={left:rc.left, top:rc.top, w:rc.width, h:rc.height}; }
+    if(!ensFabPos) ensFabPos={left:window.innerWidth-60, top:window.innerHeight-60, w:44, h:44};
+    panel.style.display='block'; if(lc) lc.style.display='none';
+    var mb=document.getElementById('ensbaMinBtn'); if(mb) mb.style.display='none';
+    var f=ensFab(); f.style.display='flex';
+    var fr=f.getBoundingClientRect();
+    var fl=Math.max(4, Math.min(window.innerWidth-fr.width-4, ensFabPos.left+ensFabPos.w-fr.width));
+    f.style.left=fl+'px'; f.style.top=(ensFabPos.top+ensFabPos.h-fr.height)+'px';
+    var pw=panel.getBoundingClientRect().width||600;
+    panel.style.right='auto'; panel.style.left=Math.max(4, Math.min(window.innerWidth-pw-4, fl+fr.width-pw))+'px';
+    var top=Math.max(4, ensFabPos.top-8-Math.min(window.innerHeight*0.7, panel.scrollHeight||400));
+    panel.style.top=top+'px'; panel.style.bottom='auto';
+    panel.style.maxHeight=Math.max(120, ensFabPos.top-8-top)+'px';
+  }
+  function hidePanel(){ if(!panel) return; panel.style.display='none'; var lc=document.getElementById('ensbaLauncher'); if(lc) lc.style.display='flex'; var f=document.getElementById('ensbaShrinkFab'); if(f) f.style.display='none'; }
   function setMinimized(v){
     /* v10.5: 最小化＝パネルを閉じて右下の✉に戻す */
     if(v){ saveMin(false); hidePanel(); return; }
