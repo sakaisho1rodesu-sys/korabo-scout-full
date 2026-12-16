@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      11.3.0
+// @version      11.4.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1326,7 +1326,7 @@ window.__SF_EN_BY_TOOL__ = true;
       var sh=(ADP.hasSalary && c.salMax>=0 && (r.sal==null || r.sal<0))?'年収の記載なし':'';
       var fh=(c.useFor && r.hint)?r.hint:'';
       var xh=(c.sex!=='指定なし' && !r.sex)?'性別の記載なし':'';
-      var gh=/卒業見込|在学中/.test(r.text||'')?'卒業見込み':''; /* v11.3.0: 卒業見込み・在学中はチェックしない */ /* v9.0: 性別が空の人はチェックしない */
+      var gh=/卒業見込|在学中/.test(r.text||'')?'卒業見込み':''; /* v11.4.0: 卒業見込み・在学中はチェックしない */ /* v9.0: 性別が空の人はチェックしない */
       r.flag=!!(fh||gh||xh||sh); r.flagTxt=fh||gh||xh||sh; r.flagKind=fh?'foreign':(gh?'grad':(xh?'sex':(sh?'salary':''))); /* v8.6: 種類で色分け */
     });
 
@@ -3464,6 +3464,12 @@ window.__SF_EN_BY_TOOL__ = true;
     if(/読み込み中|取得失敗|^-+$/.test(tplText)) tplText='';
     var okP=preset?nameMatches(comp, preset):null;
     var okT=tplText?nameMatches(comp, tplText):null;
+    /* v11.4: 「2回目スカウト」のように社名を含まない共通テンプレートは不一致にしない。
+       ほかの会社のプリセット名が入っているときだけ不一致にする */
+    if(okT===false){
+      var others=Object.keys(loadPresets()).filter(function(k){ return k!==preset && nameMatches(comp,k)===false; });
+      if(!others.some(function(k){ var n=normName(k); return n.length>=2 && normName(tplText).indexOf(n)>-1; })) okT=null;
+    }
     return {comp:comp, preset:preset, tpl:tplText, okP:okP, okT:okT, bad:(okP===false || okT===false)};
   }
   function drawGuard(){
