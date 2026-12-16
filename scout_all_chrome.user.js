@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      11.1.0
+// @version      11.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -1326,7 +1326,7 @@ window.__SF_EN_BY_TOOL__ = true;
       var sh=(ADP.hasSalary && c.salMax>=0 && (r.sal==null || r.sal<0))?'年収の記載なし':'';
       var fh=(c.useFor && r.hint)?r.hint:'';
       var xh=(c.sex!=='指定なし' && !r.sex)?'性別の記載なし':'';
-      var gh=/卒業見込|在学中/.test(r.text||'')?'卒業見込み':''; /* v11.1.0: 卒業見込み・在学中はチェックしない */ /* v9.0: 性別が空の人はチェックしない */
+      var gh=/卒業見込|在学中/.test(r.text||'')?'卒業見込み':''; /* v11.2.0: 卒業見込み・在学中はチェックしない */ /* v9.0: 性別が空の人はチェックしない */
       r.flag=!!(fh||gh||xh||sh); r.flagTxt=fh||gh||xh||sh; r.flagKind=fh?'foreign':(gh?'grad':(xh?'sex':(sh?'salary':''))); /* v8.6: 種類で色分け */
     });
 
@@ -1627,7 +1627,7 @@ window.__SF_EN_BY_TOOL__ = true;
   (function(){
     var mb=el('button','display:block;width:100%;margin-top:10px;padding:12px 0;font-size:15px;font-weight:bold;color:#fff;background:'+ADP.color+';border:none;border-radius:6px;cursor:pointer','− 最小化する');
     mb.onclick=function(){ var b=q('#sfBody'); if(b.style.display!=='none') q('#sfMin').click(); panel.scrollTop=0; };
-    q('#sfBody').appendChild(mb);
+    /* v11.2: 不要のため表示しない */
   })();
   q('#sfOff').onclick=function(){ pauseHere(true); };
   q('#sfClose').onclick=function(){
@@ -2790,10 +2790,12 @@ window.__SF_EN_BY_TOOL__ = true;
       allRows.forEach(function(r){ var c=usableCb(r); if(c && c.checked) c.click(); });
       extraSel={};
       /* v8.6: 外国籍の可能性がある人（スクリーニングで要確認になる人）は飛ばして、次の人を入れる */
-      var skipFor=0, target=[];
+      var skipFor=0, skipGrad=0, target=[];
       for(var ti=0; ti<rows.length && target.length<Math.max(0,n); ti++){
         var hit=false; try{ var s2=M.summary(rows[ti]); hit=!!(s2 && typeof s2==='object' && s2.hint); }catch(e){}
         if(hit){ skipFor++; continue; }
+        var tx=''; try{ tx=rows[ti].innerText||rows[ti].textContent||''; }catch(e){}
+        if(/卒業見込|在学中/.test(tx)){ skipGrad++; continue; } /* v11.2: 卒業見込み・在学中は外す */
         target.push(rows[ti]);
       }
       var viaPage=0, viaScript=0;
@@ -2802,7 +2804,7 @@ window.__SF_EN_BY_TOOL__ = true;
         if(c){ if(!c.checked) c.click(); viaPage++; }
         else { var k=rowKey(r); if(k){ extraSel[k]=true; viaScript++; } }
       });
-      var msg=(viaPage+viaScript)+' 件を対象にしました'+(skipFor?('（外国籍の可能性がある '+skipFor+' 件は外しました）'):'');
+      var msg=(viaPage+viaScript)+' 件を対象にしました'+(skipFor?('（外国籍の可能性がある '+skipFor+' 件は外しました）'):'')+(skipGrad?('（卒業見込み・在学中の '+skipGrad+' 件は外しました）'):'');
       if(n>rows.length) msg+='（絞り込み後のこのページは '+rows.length+' 件のみ）';
       if(viaScript) msg+='。うち '+viaScript+' 件はリスト追加済でページのチェックが押せないため、パネル側で選択しています';
       setStatus(msg+'。');
@@ -3237,7 +3239,7 @@ window.__SF_EN_BY_TOOL__ = true;
     var minBottom=el('button','display:block;width:100%;margin-top:10px;padding:12px 0;font-size:15px;font-weight:bold;color:#fff;background:'+M.color+';border:none;border-radius:6px;cursor:pointer','― 最小化する');
     minBottom.title='最小化／元に戻す';
     minBottom.onclick=function(){ setMinimized(true); var p=panel.getBoundingClientRect(); if(p.top<0) panel.scrollTop=0; };
-    body.appendChild(minBottom);
+    /* v11.2: 不要のため表示しない */
     panel.appendChild(body); document.body.appendChild(panel);
     var launcher=el('div','position:fixed;bottom:16px;right:16px;z-index:2147483646;width:44px;height:44px;border-radius:50%;background:'+M.color+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none','✉');
     launcher.id='ensbaLauncher';
