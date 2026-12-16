@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      11.0.0
+// @version      11.1.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -905,10 +905,10 @@ window.__SF_EN_BY_TOOL__ = true;
     LIST.forEach(function(r){
       if(!r.el) return;
       if(!r.flag){ if(r._marked){ r.el.style.boxShadow=''; r._marked=false; } return; }
-      var tag=el('span','display:inline-block;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:15px;font-weight:bold;line-height:1.6;padding:3px 12px;border-radius:3px;margin:4px 8px 4px 0;font-family:sans-serif;vertical-align:middle',(r.flagKind==='salary'?'年収未記載: ':'要確認: ')+(r.flagTxt||r.hint));
+      var tag=el('span','display:inline-block;background:'+(r.flagKind==='salary'?'#1565c0':(r.flagKind==='grad'?'#7b1fa2':'#d32f2f'))+';color:#fff;font-size:15px;font-weight:bold;line-height:1.6;padding:3px 12px;border-radius:3px;margin:4px 8px 4px 0;font-family:sans-serif;vertical-align:middle',(r.flagKind==='salary'?'年収未記載: ':(r.flagKind==='grad'?'在学: ':'要確認: '))+(r.flagTxt||r.hint));
       tag.className='sfFlagTag';
       try{ r.el.insertBefore(tag, r.el.firstChild); }catch(e){ return; }
-      r.el.style.boxShadow='inset 6px 0 0 '+(r.flagKind==='salary'?'#1565c0':'#d32f2f');
+      r.el.style.boxShadow='inset 6px 0 0 '+(r.flagKind==='salary'?'#1565c0':(r.flagKind==='grad'?'#7b1fa2':'#d32f2f'));
       r._marked=true;
     });
   }
@@ -1325,8 +1325,9 @@ window.__SF_EN_BY_TOOL__ = true;
     VIEW.forEach(function(r){
       var sh=(ADP.hasSalary && c.salMax>=0 && (r.sal==null || r.sal<0))?'年収の記載なし':'';
       var fh=(c.useFor && r.hint)?r.hint:'';
-      var xh=(c.sex!=='指定なし' && !r.sex)?'性別の記載なし':''; /* v9.0: 性別が空の人はチェックしない */
-      r.flag=!!(fh||xh||sh); r.flagTxt=fh||xh||sh; r.flagKind=fh?'foreign':(xh?'sex':(sh?'salary':'')); /* v8.6: 種類で色分け */
+      var xh=(c.sex!=='指定なし' && !r.sex)?'性別の記載なし':'';
+      var gh=/卒業見込|在学中/.test(r.text||'')?'卒業見込み':''; /* v11.1.0: 卒業見込み・在学中はチェックしない */ /* v9.0: 性別が空の人はチェックしない */
+      r.flag=!!(fh||gh||xh||sh); r.flagTxt=fh||gh||xh||sh; r.flagKind=fh?'foreign':(gh?'grad':(xh?'sex':(sh?'salary':''))); /* v8.6: 種類で色分け */
     });
 
     /* 画面側も条件外を隠す。隠す行にチェックが付いていたら外す */
@@ -1350,7 +1351,7 @@ window.__SF_EN_BY_TOOL__ = true;
         +'<span style="text-align:center">'+((r.age==null||r.age<0)?'-':r.age)+'</span>'
         +'<span style="text-align:center">'+(r.sex||'-')+'</span>'
         +'<span style="text-align:center;color:'+(c5.color||'#555')+'">'+(c5.text||'-')+'</span>'
-        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="display:inline-block;white-space:nowrap !important;word-break:keep-all !important;padding:2px 8px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':'#d32f2f')+';color:#fff;font-size:13px;font-weight:bold;cursor:pointer">'+String(r.flagTxt||r.hint||'').replace(/の記載なし$/,'なし').replace(/^年収なし$/,'年収未記載')+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
+        +'<span>'+(r.flag?'<span class="sfJump" data-i="'+i+'" title="クリックでこの人の位置へスクロール" style="display:inline-block;white-space:nowrap !important;word-break:keep-all !important;padding:2px 8px;border-radius:3px;background:'+(r.flagKind==='salary'?'#1565c0':(r.flagKind==='grad'?'#7b1fa2':'#d32f2f'))+';color:#fff;font-size:13px;font-weight:bold;cursor:pointer">'+String(r.flagTxt||r.hint||'').replace(/の記載なし$/,'なし').replace(/^年収なし$/,'年収未記載')+' ▶</span>':'<span style="color:#bbb;font-size:10px">—</span>')+'</span>'
         +'</div>';
     }).join('') || '<div style="padding:16px;color:#999;text-align:center;font-size:11px">条件に合う人がいません</div>';
 
