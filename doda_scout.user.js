@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         doda スカウト文章自動生成 v12.0
 // @namespace    http://tampermonkey.net/
-// @version      12.0
+// @version      12.1
 // @description  dodaダイレクトのスカウト文章（件名・スカウト理由・本文）をスプレッドシート＋GAS＋Geminiで自動生成し、送信フォームへ自動挿入する。変更履歴はファイル末尾を参照。
 // @match        *://*.doda.jp/*
 // @exclude      *://auth-connect.doda.jp/*
@@ -19,7 +19,7 @@
   'use strict';
 
   // v10.0: 画面表示用のバージョン。@version と揃えてここだけ更新すれば全表示に反映される。
-  const SCRIPT_VERSION = '12.0';
+  const SCRIPT_VERSION = '12.1';
 
   // v10.3 クライアント選択プルダウンの視認性改善。
   // 会社ごとに optgroup でまとめ、選択肢の文字を大きくする。
@@ -2640,6 +2640,8 @@ ${resume}`,
     `;
     toggleBtn.textContent = '✉';
     document.body.appendChild(toggleBtn);
+    // v12.1: パネルを開いている間は左上の✉を隠す（パネル見出しと重なるため）。閉じると戻る
+    setInterval(() => { const pp = document.getElementById('sg-full-panel'); toggleBtn.style.visibility = (pp && pp.style.display !== 'none') ? 'hidden' : 'visible'; }, 300);
 
     const panel = document.createElement('div');
     panel.id = 'sg-full-panel';
