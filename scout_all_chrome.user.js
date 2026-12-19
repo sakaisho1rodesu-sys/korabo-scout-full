@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         【Chrome用】スカウト統合ツール v12.1
+// @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
 // @version      12.1.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
