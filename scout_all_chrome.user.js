@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.1.0
+// @version      12.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -3034,7 +3034,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.1');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.2');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3209,11 +3209,11 @@ window.__SF_EN_BY_TOOL__ = true;
       r2.appendChild(numIn); r2.appendChild(el('span',null,'件'));
       var allBtn=el('button','padding:3px 10px;cursor:pointer;border:1px solid #0b8a5b;background:#0b8a5b;color:#fff;border-radius:4px;font-weight:bold','絞り込み後の全員');
       allBtn.title='絞り込みで表示されている人を全員、対象にします（非表示の人は含みません）';
-      allBtn.onclick=function(){ var n=sendRows().length; if(!n){ setStatus('対象になる人がいません。'); return; } numIn.value=n; checkTopN(n); saveLast(); };
+      allBtn.onclick=function(){ var n=sendRows().length; if(!n){ setStatus('対象になる人がいません。'); return; } numIn.value=n; delete numIn.dataset.manual; checkTopN(n); saveLast(); qsa('.ensbaNBtn',r2).forEach(function(x){ x.style.background='#fff'; x.style.color=M.color; }); };
       r2.appendChild(allBtn);
       [30,50,80].forEach(function(n){
         var b=el('button','padding:3px 8px;cursor:pointer;border:1px solid '+M.color+';background:#fff;color:'+M.color+';border-radius:4px', n+'');
-        b.onclick=function(){ numIn.value=n; checkTopN(n); saveLast(); };
+        b.onclick=function(){ numIn.value=n; numIn.dataset.manual='1'; checkTopN(n); saveLast(); qsa('.ensbaNBtn',r2).forEach(function(x){ x.style.background='#fff'; x.style.color=M.color; }); b.style.background=M.color; b.style.color='#fff'; }; b.className='ensbaNBtn'; /* v12.2: 押した数字を欄に残し、ボタンも色を変える */
         r2.appendChild(b);
       });
     }
@@ -3273,7 +3273,8 @@ window.__SF_EN_BY_TOOL__ = true;
     var minBottom=el('button','display:block;width:100%;margin-top:10px;padding:12px 0;font-size:15px;font-weight:bold;color:#fff;background:'+M.color+';border:none;border-radius:6px;cursor:pointer','― 最小化する');
     minBottom.title='最小化／元に戻す';
     minBottom.onclick=function(){ setMinimized(true); var p=panel.getBoundingClientRect(); if(p.top<0) panel.scrollTop=0; };
-    /* v11.2: 不要のため表示しない */
+    minBottom.style.position='sticky'; minBottom.style.bottom='0'; minBottom.style.zIndex='5'; minBottom.style.boxShadow='0 -4px 8px rgba(0,0,0,.15)';
+    body.appendChild(minBottom); /* v12.2: 下の最小化バーを戻し、スクロールしても下に固定 */
     panel.appendChild(body); document.body.appendChild(panel);
     var launcher=el('div','position:fixed;bottom:16px;right:16px;z-index:2147483646;width:44px;height:44px;border-radius:50%;background:'+M.color+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none','✉');
     launcher.id='ensbaLauncher';
@@ -5775,7 +5776,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.1｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.2｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
