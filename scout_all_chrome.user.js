@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.4.0
+// @version      12.5.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='12.4';   /* build.py が差し込む */
+  var VER='12.5';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2033,6 +2033,24 @@ window.__SF_EN_BY_TOOL__ = true;
     }
     function jobOf(card){ var m=String(card||'').match(/経験職種\s*([^\s　]+?)\s*\d+\s*年/); return m?m[1]:''; }
     function cityOf(card){ var m=String(card||'').match(/([^\s　]+?[都道府県])\s*([^\s　]+?[市区町村])/); return m?(m[1]+m[2]):''; }
+  /* v12.5: マイナビのページ送りURLを、画面のページ番号リンクから作る。
+     これまでは今のURLに &page=N を足していたが、表示件数200件などでは効かず、
+     2ページ目以降が1ページ目と同じになって集計が1ページ分で止まっていた */
+  function mnPageUrl(p){
+    try{
+      var links=qsa('a[href]').filter(function(a){ return /^\s*\d+\s*$/.test(a.textContent||'') && parseInt(a.textContent,10)>1 && /page|pg|pageNo|offset|start/i.test(a.getAttribute('href')||''); });
+      if(links.length){
+        var a=links[0], n=parseInt(a.textContent,10), h=a.href;
+        var m=h.match(/([?&](?:page|pageNo|pg|p)=)(\d+)/i);
+        if(m) return h.replace(m[0], m[1]+p);
+        var m2=h.match(/([?&](?:offset|start|startRow)=)(\d+)/i);
+        if(m2){ var step=parseInt(m2[2],10)/(n-1); return h.replace(m2[0], m2[1]+Math.round(step*(p-1))); }
+      }
+    }catch(e){}
+    var base=location.href.replace(/[&?]page=\d+/,'');
+    return base+(base.indexOf('?')>-1?'&':'?')+'page='+p;
+  }
+
     async function extractAll(c, status){
       var seenRaw={}, seen={}, list=[];
       function scanDoc(doc, pageNo){
@@ -2071,7 +2089,7 @@ window.__SF_EN_BY_TOOL__ = true;
         xPages=p;
         status('抽出中… '+p+'ページ目（'+list.length+'/'+MAX+'名）');
         try{
-          var resp=await fetch(base+'&page='+p,{credentials:'include'});
+          var resp=await fetch(mnPageUrl(p),{credentials:'include'});
           var buf=await resp.arrayBuffer();
           var doc=new DOMParser().parseFromString(new TextDecoder('shift_jis').decode(buf),'text/html');
           var s=scanDoc(doc,p);
@@ -2262,7 +2280,7 @@ window.__SF_EN_BY_TOOL__ = true;
           for(var p=2;p<=pages;p++){
             st.textContent='集計中… '+p+'/'+pages+'ページ';
             try{
-              var resp=await fetch(base+'&page='+p,{credentials:'include'});
+              var resp=await fetch(mnPageUrl(p),{credentials:'include'});
               var doc=new DOMParser().parseFromString(new TextDecoder('shift_jis').decode(await resp.arrayBuffer()),'text/html');
               var o=one(doc,false);
               if(o.rows===0 || o.fresh===0) break;
@@ -2304,7 +2322,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='12.4';
+  var VER='12.5';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -3036,7 +3054,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.4');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.5');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -5799,7 +5817,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.4｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.5｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
