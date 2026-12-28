@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.7.0
+// @version      12.8.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='12.7';   /* build.py が差し込む */
+  var VER='12.8';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='12.7';
+  var VER='12.8';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -3058,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.7');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.8');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3190,8 +3190,10 @@ window.__SF_EN_BY_TOOL__ = true;
     sendWrap.insertBefore(condBar, guardBox);
     /* テンプレ */
     /* v9.8: テンプレートと特典はリストアップでは使わないので、たたんでおく */
-    var tplFold=el('details','margin-bottom:8px;padding:4px 6px;border:1px solid #ddd;border-radius:4px;background:#fafafa');
-    var tplSum=el('summary','cursor:pointer;font-weight:bold;font-size:12px;color:#555','テンプレート・特典（送信するときに開く）');
+    /* v12.8: たたまずに最初から開いておく。見出しも何を選ぶ場所か分かる言い方にし、枠を目立たせる */
+    var tplFold=el('details','margin-bottom:8px;padding:6px 8px;border:2px solid '+M.color+';border-radius:6px;background:#fff');
+    tplFold.open=true;
+    var tplSum=el('summary','cursor:pointer;font-weight:bold;font-size:13px;color:'+M.color,'✉ 送るスカウト文面（テンプレート）と特典を選ぶ');
     tplFold.appendChild(tplSum);
     var r1=el('div','margin:6px 0 8px');
     r1.appendChild(el('span','font-weight:bold','テンプレート：'));
@@ -3202,7 +3204,7 @@ window.__SF_EN_BY_TOOL__ = true;
     r1.appendChild(tplReBtn); tplFold.appendChild(r1);
     /* 特典 */
     var rk=el('div','margin-bottom:8px;padding:6px;border:1px solid #ddd;border-radius:4px');
-    rk.appendChild(el('div','font-weight:bold;margin-bottom:4px','特典（フォームで自動チェック）'));
+    rk.appendChild(el('div','font-weight:bold;margin-bottom:4px','特典（選ぶと、送信フォームで自動でチェックを入れます）'));
     PERKS.forEach(function(g){
       var row=el('div','display:flex;align-items:flex-start;margin-bottom:6px');
       row.appendChild(el('span','flex:0 0 64px;color:#555;font-weight:bold;padding-top:4px','・'+g.cat));
@@ -3210,7 +3212,8 @@ window.__SF_EN_BY_TOOL__ = true;
       g.items.forEach(function(lab){
         var w=el('label','display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;border:1px solid #cfd8e3;border-radius:4px;padding:2px 8px;background:#f7fafd');
         var cb=el('input'); cb.type='checkbox'; cb.className='ensbaPerk'; cb.value=lab; cb.style.margin='0 4px 0 0';
-        cb.addEventListener('change', saveLast);
+        var paint=function(){ w.style.background=cb.checked?M.color:'#f7fafd'; w.style.color=cb.checked?'#fff':''; w.style.fontWeight=cb.checked?'bold':''; };
+        cb.addEventListener('change', function(){ saveLast(); paint(); }); setTimeout(paint,800); setInterval(paint,1500); /* v12.8: 選んだ特典は色を付ける */
         w.appendChild(cb); w.appendChild(document.createTextNode(lab));
         items.appendChild(w);
       });
@@ -5823,7 +5826,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.7｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.8｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
