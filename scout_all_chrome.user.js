@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.9.0
+// @version      13.0.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='12.9';   /* build.py が差し込む */
+  var VER='13.0';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='12.9';
+  var VER='13.0';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2850,9 +2850,9 @@ window.__SF_EN_BY_TOOL__ = true;
       var skipFor=0, skipGrad=0, target=[]; lastGradSkipped=[]; lastSkippedAll=[];
       for(var ti=0; ti<rows.length && target.length<Math.max(0,n); ti++){
         var hit=false; try{ var s2=M.summary(rows[ti]); hit=!!(s2 && typeof s2==='object' && s2.hint); }catch(e){}
-        if(hit){ skipFor++; lastSkippedAll.push({row:rows[ti], why:'外国籍の可能性: '+s2.hint}); continue; }
+        if(hit){ skipFor++; lastSkippedAll.push({row:rows[ti], why:'外国籍の可能性: '+s2.hint}); markSkip(rows[ti], '外国籍の可能性: '+s2.hint+'（チェックしません）', '#d32f2f'); continue; }
         var tx=''; try{ tx=rows[ti].innerText||rows[ti].textContent||''; }catch(e){}
-        if(/卒業見込|在学中/.test(tx)){ skipGrad++; lastGradSkipped.push(rows[ti]); lastSkippedAll.push({row:rows[ti], why:'卒業見込み・在学中'}); continue; } /* v11.2: 卒業見込み・在学中は外す */
+        if(/卒業見込|在学中/.test(tx)){ skipGrad++; markGrad(rows[ti]); lastGradSkipped.push(rows[ti]); lastSkippedAll.push({row:rows[ti], why:'卒業見込み・在学中'}); continue; } /* v11.2: 卒業見込み・在学中は外す */
         target.push(rows[ti]);
       }
       var viaPage=0, viaScript=0;
@@ -3058,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.9');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.0');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3367,14 +3367,16 @@ window.__SF_EN_BY_TOOL__ = true;
     }catch(e){}
   }
   /* v12.4: 卒業見込み・在学中の行に紫の目印を付ける */
-  function markGrad(row){
+  function markGrad(row){ markSkip(row, '卒業見込み（チェックしません）', '#7b1fa2'); }
+  /* v13.0: 自動で外した人に、エン転職の一覧そのものへ目印を付ける（iPadでも見やすい大きさ） */
+  function markSkip(row, text, color){
     try{
-      if(row.querySelector('.ensbaGradTag')) return;
-      var t=document.createElement('span'); t.className='ensbaGradTag';
-      t.textContent='卒業見込み（チェックしません）';
-      t.style.cssText='display:inline-block;background:#7b1fa2;color:#fff;font-size:13px;font-weight:bold;padding:2px 10px;border-radius:3px;margin:3px 6px;font-family:sans-serif';
+      if(row.querySelector('.ensbaSkipTag')) return;
+      var t=document.createElement('span'); t.className='ensbaSkipTag ensbaGradTag';
+      t.textContent=text;
+      t.style.cssText='display:inline-block;background:'+color+';color:#fff;font-size:14px;font-weight:bold;padding:3px 12px;border-radius:4px;margin:4px 6px;font-family:sans-serif;line-height:1.4';
       var td=(row.cells && row.cells.length>2)?row.cells[2]:row; td.insertBefore(t, td.firstChild);
-      row.style.boxShadow='inset 6px 0 0 #7b1fa2';
+      row.style.boxShadow='inset 8px 0 0 '+color;
     }catch(e){}
   }
   var lastGradSkipped=[], lastSkippedAll=[];
@@ -5841,7 +5843,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.9｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.0｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
