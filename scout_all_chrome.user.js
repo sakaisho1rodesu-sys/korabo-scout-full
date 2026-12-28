@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      13.0.0
+// @version      13.1.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='13.0';   /* build.py が差し込む */
+  var VER='13.1';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='13.0';
+  var VER='13.1';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -3058,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.0');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.1');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3192,7 +3192,7 @@ window.__SF_EN_BY_TOOL__ = true;
     /* v9.8: テンプレートと特典はリストアップでは使わないので、たたんでおく */
     /* v12.8: たたまずに最初から開いておく。見出しも何を選ぶ場所か分かる言い方にし、枠を目立たせる */
     var tplFold=el('details','margin-bottom:8px;padding:6px 8px;border:2px solid '+M.color+';border-radius:6px;background:#fff');
-    tplFold.open=true;
+    tplFold.open=(mode==='rescout'); /* v13.1: 送信済みリスト（再スカウト）では開いた状態、検索結果・検討人材リストではたたむ */
     var tplSum=el('summary','cursor:pointer;font-weight:bold;font-size:13px;color:'+M.color,'✉ 送るスカウト文面（テンプレート）と特典を選ぶ');
     tplFold.appendChild(tplSum);
     var r1=el('div','margin:6px 0 8px');
@@ -5843,7 +5843,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.0｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.1｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
