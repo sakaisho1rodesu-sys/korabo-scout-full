@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.8.0
+// @version      12.9.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='12.8';   /* build.py が差し込む */
+  var VER='12.9';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='12.8';
+  var VER='12.9';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2847,12 +2847,12 @@ window.__SF_EN_BY_TOOL__ = true;
       allRows.forEach(function(r){ var c=usableCb(r); if(c && c.checked) c.click(); });
       extraSel={};
       /* v8.6: 外国籍の可能性がある人（スクリーニングで要確認になる人）は飛ばして、次の人を入れる */
-      var skipFor=0, skipGrad=0, target=[]; lastGradSkipped=[];
+      var skipFor=0, skipGrad=0, target=[]; lastGradSkipped=[]; lastSkippedAll=[];
       for(var ti=0; ti<rows.length && target.length<Math.max(0,n); ti++){
         var hit=false; try{ var s2=M.summary(rows[ti]); hit=!!(s2 && typeof s2==='object' && s2.hint); }catch(e){}
-        if(hit){ skipFor++; continue; }
+        if(hit){ skipFor++; lastSkippedAll.push({row:rows[ti], why:'外国籍の可能性: '+s2.hint}); continue; }
         var tx=''; try{ tx=rows[ti].innerText||rows[ti].textContent||''; }catch(e){}
-        if(/卒業見込|在学中/.test(tx)){ skipGrad++; lastGradSkipped.push(rows[ti]); continue; } /* v11.2: 卒業見込み・在学中は外す */
+        if(/卒業見込|在学中/.test(tx)){ skipGrad++; lastGradSkipped.push(rows[ti]); lastSkippedAll.push({row:rows[ti], why:'卒業見込み・在学中'}); continue; } /* v11.2: 卒業見込み・在学中は外す */
         target.push(rows[ti]);
       }
       var viaPage=0, viaScript=0;
@@ -3058,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.8');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.9');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3377,7 +3377,7 @@ window.__SF_EN_BY_TOOL__ = true;
       row.style.boxShadow='inset 6px 0 0 #7b1fa2';
     }catch(e){}
   }
-  var lastGradSkipped=[];
+  var lastGradSkipped=[], lastSkippedAll=[];
   function runScreen(){
     var rows=checkedRows();
     if(!rows.length){
@@ -3614,6 +3614,17 @@ window.__SF_EN_BY_TOOL__ = true;
       if(typeof s==='string') s={main:s, sub:'', hint:''};
       return { url:sendLink(row).getAttribute('href'), no:M.memberNo(row), sum:s, sent:M.isSent(row), on:true };
     });
+    /* v12.9: 「上から◯件」で飛ばした人も、チェックを外した状態で一覧に並べ、外した理由を出す */
+    if(!ext){
+      var have={}; pending.forEach(function(p){ if(p.no) have[p.no]=1; });
+      lastSkippedAll.forEach(function(k){
+        if(!document.contains(k.row)) return;
+        var no=M.memberNo(k.row); if(no && have[no]) return;
+        var lk=sendLink(k.row); if(!lk) return;
+        var s4=M.summary ? M.summary(k.row) : {main:'',sub:''}; if(typeof s4==='string') s4={main:s4, sub:''};
+        pending.push({ url:lk.getAttribute('href'), no:no, sum:Object.assign({}, s4||{}, {hint:''}), sent:M.isSent(k.row), on:false, skipWhy:k.why });
+      });
+    }
     renderPreview();
     if(usedFind) setStatus('抽出タブで選んだ '+rows.length+'名（全ページ分）を対象にしました。確認のうえ「送信を開始」を押してください。');
   }
@@ -3635,7 +3646,8 @@ window.__SF_EN_BY_TOOL__ = true;
   function previewHeadText(n){
     var tplText=tplSel.options[tplSel.selectedIndex]?tplSel.options[tplSel.selectedIndex].textContent:'';
     var perks=selectedPerks();
-    return '送信対象の確認：'+n+' 件（一覧 '+pending.length+' 件）　｜　テンプレート「'+tplText+'」'+(perks.length?('＋特典 '+perks.join('/')):'');
+    var sk=pending.filter(function(p){ return p.skipWhy; }).length;
+    return '送信対象の確認：'+n+' 件（一覧 '+pending.length+' 件'+(sk?('・うち自動で外した '+sk+' 件'):'')+'）　｜　テンプレート「'+tplText+'」'+(perks.length?('＋特典 '+perks.join('/')):'');
   }
   function renderPreview(){
     previewBox.innerHTML='';
@@ -3696,6 +3708,9 @@ window.__SF_EN_BY_TOOL__ = true;
       l1.appendChild(document.createTextNode(s.main||''));
       if(s.hint){
         l1.appendChild(el('span','margin-left:6px;padding:0 6px;border-radius:8px;background:#164e8a;color:#fff;font-size:10px','要確認: '+s.hint));
+      }
+      if(p.skipWhy){
+        l1.appendChild(el('span','margin-left:6px;padding:0 6px;border-radius:8px;background:'+(/卒業/.test(p.skipWhy)?'#7b1fa2':'#d32f2f')+';color:#fff;font-size:10px','外しました: '+p.skipWhy));
       }
       col.appendChild(l1);
       if(s.sub) col.appendChild(el('div','color:#666;margin-top:2px;line-height:1.4;word-break:break-all', s.sub));
@@ -5826,7 +5841,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.8｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.9｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
