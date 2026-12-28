@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      12.6.0
+// @version      12.7.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='12.6';   /* build.py が差し込む */
+  var VER='12.7';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -1607,6 +1607,8 @@ window.__SF_EN_BY_TOOL__ = true;
     }
     function sfAnchorPanel(){
       sfPlace();
+      /* v12.7: 一度ドラッグで動かしたら、閉じて開き直してもその位置に出す */
+      try{ var dp=JSON.parse(localStorage.getItem('sfDragPos_'+ADP.site)||'null'); if(dp){ panel.style.left=Math.max(0,Math.min(window.innerWidth-120,dp.left))+'px'; panel.style.top=Math.max(0,Math.min(window.innerHeight-40,dp.top))+'px'; panel.style.right='auto'; panel.style.bottom='auto'; return; } }catch(e){}
       var w=Math.min(580, window.innerWidth*0.96);
       var left=Math.max(4, Math.min(window.innerWidth-w-4, sfFabPos.left));
       panel.style.left=left+'px'; panel.style.right='auto';
@@ -1664,7 +1666,7 @@ window.__SF_EN_BY_TOOL__ = true;
       panel.style.right='auto';
       clampPanel();
     });
-    document.addEventListener('mouseup', function(){ drag=false; clampPanel(); });
+    document.addEventListener('mouseup', function(){ if(drag){ try{ var rc=panel.getBoundingClientRect(); localStorage.setItem('sfDragPos_'+ADP.site, JSON.stringify({left:rc.left, top:rc.top})); }catch(e){} } drag=false; clampPanel(); });
     window.addEventListener('blur', function(){ drag=false; });
     window.addEventListener('resize', clampPanel);
   })();
@@ -2319,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='12.6';
+  var VER='12.7';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2678,6 +2680,11 @@ window.__SF_EN_BY_TOOL__ = true;
     if(lc && lc.style.display!=='none'){ var rc=lc.getBoundingClientRect(); if(rc.width) ensFabPos={left:rc.left, top:rc.top, w:rc.width, h:rc.height}; }
     if(!ensFabPos) ensFabPos={left:window.innerWidth-60, top:window.innerHeight-60, w:44, h:44};
     panel.style.display='block'; if(lc) lc.style.display='none';
+    /* v12.7: 一度ドラッグで動かしたら、縮小して開き直してもその位置に出す */
+    try{ var dp=JSON.parse(localStorage.getItem('ensbaDragPos')||'null');
+      if(dp){ var w0=panel.offsetWidth||600; panel.style.right='auto'; panel.style.bottom='auto';
+        panel.style.left=Math.max(0,Math.min(window.innerWidth-w0,dp.left))+'px'; panel.style.top=Math.max(0,Math.min(window.innerHeight-50,dp.top))+'px';
+        panel.style.maxHeight=Math.max(200, window.innerHeight-Math.max(0,dp.top)-8)+'px'; ensFab().style.display='none'; return; } }catch(e){}
     var f=ensFab(); f.style.display='none'; /* v12.0.0: 「✉ 縮小」は出さない */
     var fr=f.getBoundingClientRect();
     var fl=Math.max(4, Math.min(window.innerWidth-fr.width-4, ensFabPos.left+ensFabPos.w-fr.width));
@@ -2840,12 +2847,12 @@ window.__SF_EN_BY_TOOL__ = true;
       allRows.forEach(function(r){ var c=usableCb(r); if(c && c.checked) c.click(); });
       extraSel={};
       /* v8.6: 外国籍の可能性がある人（スクリーニングで要確認になる人）は飛ばして、次の人を入れる */
-      var skipFor=0, skipGrad=0, target=[];
+      var skipFor=0, skipGrad=0, target=[]; lastGradSkipped=[];
       for(var ti=0; ti<rows.length && target.length<Math.max(0,n); ti++){
         var hit=false; try{ var s2=M.summary(rows[ti]); hit=!!(s2 && typeof s2==='object' && s2.hint); }catch(e){}
         if(hit){ skipFor++; continue; }
         var tx=''; try{ tx=rows[ti].innerText||rows[ti].textContent||''; }catch(e){}
-        if(/卒業見込|在学中/.test(tx)){ skipGrad++; continue; } /* v11.2: 卒業見込み・在学中は外す */
+        if(/卒業見込|在学中/.test(tx)){ skipGrad++; lastGradSkipped.push(rows[ti]); continue; } /* v11.2: 卒業見込み・在学中は外す */
         target.push(rows[ti]);
       }
       var viaPage=0, viaScript=0;
@@ -3051,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.6');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v12.7');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3317,7 +3324,7 @@ window.__SF_EN_BY_TOOL__ = true;
         panel.style.left=Math.min(Math.max(0,(ox+ev.clientX-sx)), Math.max(0,window.innerWidth-w))+'px';
         panel.style.top =Math.min(Math.max(0,(oy+ev.clientY-sy)), window.innerHeight-50)+'px';
       });
-      function endDrag(){ if(dragging){ dragging=false; fitInView(); } }
+      function endDrag(){ if(dragging){ dragging=false; fitInView(); try{ var rc=panel.getBoundingClientRect(); localStorage.setItem('ensbaDragPos', JSON.stringify({left:rc.left, top:rc.top})); }catch(e){} } }
       document.addEventListener('pointerup', endDrag);
       document.addEventListener('pointercancel', endDrag);
     })();
@@ -3367,6 +3374,7 @@ window.__SF_EN_BY_TOOL__ = true;
       row.style.boxShadow='inset 6px 0 0 #7b1fa2';
     }catch(e){}
   }
+  var lastGradSkipped=[];
   function runScreen(){
     var rows=checkedRows();
     if(!rows.length){
@@ -3384,8 +3392,9 @@ window.__SF_EN_BY_TOOL__ = true;
     });
     /* v12.4: 卒業見込み・在学中の人は、チェックしていなくても一覧に出す（チェックは入れない） */
     var seen={}; screenHits.forEach(function(h){ seen[h.no]=1; });
-    sendRows().forEach(function(row){
-      if(!/卒業見込|在学中/.test(row.innerText||row.textContent||'')) return;
+    /* v12.7: 一覧に足すのは、直前の「上から◯件」で飛ばした卒業見込みの人だけ（範囲外の人は出さない） */
+    lastGradSkipped.forEach(function(row){
+      if(!document.contains(row)) return;
       markGrad(row);
       var no=M.memberNo(row)||''; if(no && seen[no]) return;
       var s3=M.summary(row); if(typeof s3==='string') s3={main:s3, sub:''};
@@ -5814,7 +5823,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.6｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v12.7｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
