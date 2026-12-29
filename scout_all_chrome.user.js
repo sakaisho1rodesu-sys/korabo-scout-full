@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      13.2.0
+// @version      13.3.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='13.2';   /* build.py が差し込む */
+  var VER='13.3';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='13.2';
+  var VER='13.3';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2850,9 +2850,12 @@ window.__SF_EN_BY_TOOL__ = true;
       var skipFor=0, skipGrad=0, target=[]; lastGradSkipped=[]; lastSkippedAll=[];
       for(var ti=0; ti<rows.length && target.length<Math.max(0,n); ti++){
         var hit=false; try{ var s2=M.summary(rows[ti]); hit=!!(s2 && typeof s2==='object' && s2.hint); }catch(e){}
-        if(hit){ skipFor++; lastSkippedAll.push({row:rows[ti], why:'外国籍の可能性: '+s2.hint}); markSkip(rows[ti], '外国籍の可能性: '+s2.hint+'（チェックしません）', '#d32f2f'); continue; }
         var tx=''; try{ tx=rows[ti].innerText||rows[ti].textContent||''; }catch(e){}
-        if(/卒業見込|在学中/.test(tx)){ skipGrad++; markGrad(rows[ti]); lastGradSkipped.push(rows[ti]); lastSkippedAll.push({row:rows[ti], why:'卒業見込み・在学中'}); continue; } /* v11.2: 卒業見込み・在学中は外す */
+        if(hit){
+          var both=/卒業見込|在学中/.test(tx), whyF='外国籍の可能性: '+s2.hint+(both?'・卒業見込み':'');
+          skipFor++; lastSkippedAll.push({row:rows[ti], why:whyF, kind:both?'both':'for'}); markSkip(rows[ti], whyF+'（チェックしません）', '#d32f2f'); continue;
+        }
+        if(/卒業見込|在学中/.test(tx)){ skipGrad++; markGrad(rows[ti]); lastGradSkipped.push(rows[ti]); lastSkippedAll.push({row:rows[ti], why:'卒業見込み・在学中', kind:'grad'}); continue; } /* v11.2: 卒業見込み・在学中は外す */
         target.push(rows[ti]);
       }
       var viaPage=0, viaScript=0;
@@ -2879,6 +2882,7 @@ window.__SF_EN_BY_TOOL__ = true;
     } else {
       topCount = 0;
     }
+    lastGradSkipped=[]; lastSkippedAll=[];
     updateCount(); setStatus('全解除しました。');
   }
   /* ページ標準チェックの変化（手動クリック含む）を件数表示に反映 */
@@ -3058,7 +3062,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.2');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.3');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3398,7 +3402,9 @@ window.__SF_EN_BY_TOOL__ = true;
   var lastGradSkipped=[], lastSkippedAll=[];
   function runScreen(){
     var rows=checkedRows();
-    if(!rows.length){
+    /* v13.3: 直前の「上から◯件」で自動で外した人（あとから手でチェックした人・絞り込みで隠れた人は除く） */
+    var skipped=lastSkippedAll.filter(function(k){ return document.contains(k.row) && k.row.style.display!=='none' && rows.indexOf(k.row)<0; });
+    if(!rows.length && !skipped.length){
       screenBox.style.display='none';
       alert(M.topN
         ? 'チェックが付いている人材がいません。\n「上から◯件」で対象を決めてから押してください。'
@@ -3411,18 +3417,23 @@ window.__SF_EN_BY_TOOL__ = true;
       if(typeof s2==='string') s2={main:s2, sub:'', hint:''};
       if(s2 && s2.hint) screenHits.push({ no:M.memberNo(row)||'', sum:s2, row:row });
     });
-    /* v12.4: 卒業見込み・在学中の人は、チェックしていなくても一覧に出す（チェックは入れない） */
-    var seen={}; screenHits.forEach(function(h){ seen[h.no]=1; });
-    /* v12.7: 一覧に足すのは、直前の「上から◯件」で飛ばした卒業見込みの人だけ（範囲外の人は出さない） */
-    lastGradSkipped.forEach(function(row){
-      if(!document.contains(row)) return;
-      markGrad(row);
-      var no=M.memberNo(row)||''; if(no && seen[no]) return;
-      var s3=M.summary(row); if(typeof s3==='string') s3={main:s3, sub:''};
-      s3=Object.assign({}, s3||{}, {hint:'卒業見込み・在学中（チェックしません）'});
-      screenHits.push({ no:no, sum:s3, row:row });
+    /* v13.3: 自動で外した人は、卒業見込みも外国籍の可能性も理由付きで一覧に出す（チェックは入れない） */
+    skipped.forEach(function(k){
+      var s3=M.summary(k.row); if(typeof s3==='string') s3={main:s3, sub:''};
+      screenHits.push({ no:M.memberNo(k.row)||'', sum:Object.assign({}, s3||{}, {hint:k.why}), row:k.row, auto:true, kind:k.kind });
     });
     renderScreen(rows.length);
+  }
+  /* v13.3: 見出しに、対象・自動で外した人（内訳）・年齢性別の条件外の人数を出す */
+  function screenHead(note){
+    var au=screenHits.filter(function(h){ return h.auto; }), ck2=screenHits.filter(function(h){ return !h.auto && !h.off; }).length;
+    var c=function(k){ return au.filter(function(h){ return h.kind===k; }).length; }, parts=[];
+    if(c('for')) parts.push('外国籍の可能性 '+c('for'));
+    if(c('grad')) parts.push('卒業見込み '+c('grad'));
+    if(c('both')) parts.push('両方に該当 '+c('both'));
+    var hid=getRows().length-sendRows().length;
+    return 'スクリーニング結果：対象 '+checkedRows().length+' 件／自動で外した人 '+au.length+' 件'+(parts.length?'（'+parts.join('・')+'）':'')
+      +(ck2?'／チェック中の要確認 '+ck2+' 件':'')+(hid>0?'／年齢・性別などの条件外 '+hid+' 名':'')+(note||'');
   }
   function renderScreen(total){
     ensureVisible();
@@ -3430,7 +3441,7 @@ window.__SF_EN_BY_TOOL__ = true;
     screenBox.style.display='block';
     previewBox.style.display='none';
     var head=el('div','background:#164e8a;color:#fff;padding:6px 10px;font-weight:bold;font-size:12px',
-      'スクリーニング結果：チェック '+total+' 件中、要確認 '+screenHits.length+' 件');
+      screenHead());
     screenBox.appendChild(head);
     if(!screenHits.length){
       screenBox.appendChild(el('div','padding:10px;background:#fff;font-size:12px;color:#333',
@@ -3456,7 +3467,8 @@ window.__SF_EN_BY_TOOL__ = true;
       var l1=el('div','color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
       l1.appendChild(el('span','font-weight:bold;color:#333;margin-right:6px','No.'+(h.no||'—')));
       l1.appendChild(document.createTextNode(h.sum.main||''));
-      l1.appendChild(el('span','margin-left:6px;padding:0 6px;border-radius:8px;background:#164e8a;color:#fff;font-size:10px','要確認: '+h.sum.hint));
+      l1.appendChild(el('span','margin-left:6px;padding:0 6px;border-radius:8px;background:'+(h.auto?(h.kind==='grad'?'#7b1fa2':'#d32f2f'):'#164e8a')+';color:#fff;font-size:10px',(h.auto?'外しました: ':'要確認: ')+h.sum.hint));
+      if(h.auto){ l1.style.whiteSpace='normal'; }
       col.appendChild(l1);
       if(h.sum.sub) col.appendChild(el('div','color:#666;margin-top:2px;line-height:1.4;word-break:break-all', h.sum.sub));
       r.appendChild(col);
@@ -3468,25 +3480,27 @@ window.__SF_EN_BY_TOOL__ = true;
           btn.textContent='外しました';
           btn.disabled=true;
           btn.style.borderColor='#999'; btn.style.color='#888';
-          head.textContent='スクリーニング結果：チェック '+checkedRows().length+' 件中、要確認 '+screenHits.length+' 件（'+screenHits.filter(function(x){return x.off;}).length+' 件を除外済み）';
+          head.textContent=screenHead('（'+screenHits.filter(function(x){return x.off;}).length+' 件を除外済み）');
         } else {
           alert('この画面はページ側のチェックボックスが無いため、ここでは外せません。\n「開始」を押したあとの一覧でチェックを外してください。');
         }
       };
       if(!M.useNative){ btn.disabled=true; btn.style.borderColor='#999'; btn.style.color='#888'; btn.title='この画面はチェックボックスが無いので、開始後の一覧で外してください'; }
+      if(h.auto){ btn.textContent='外し済み'; btn.disabled=true; btn.style.borderColor='#999'; btn.style.color='#888'; }
       r.appendChild(btn);
       list.appendChild(r);
     });
     screenBox.appendChild(list);
     var foot=el('div','padding:8px 10px;background:#f7f7f7;display:flex;align-items:center;flex-wrap:wrap;gap:8px');
-    if(M.useNative){
-      var allOff=el('button','padding:5px 14px;background:#164e8a;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer','該当 '+screenHits.length+' 件をまとめて外す');
+    var onHits=screenHits.filter(function(h){ return !h.auto; });
+    if(M.useNative && onHits.length){
+      var allOff=el('button','padding:5px 14px;background:#164e8a;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer','該当 '+onHits.length+' 件をまとめて外す');
       allOff.onclick=function(){
-        if(!confirm('要確認の '+screenHits.length+' 件のチェックをまとめて外します。\nよろしいですか？')) return;
-        screenHits.forEach(function(h){ if(!h.off && uncheckRow(h.row)){ h.off=true; if(h._row) h._row.style.opacity='0.45'; } });
+        if(!confirm('要確認の '+onHits.length+' 件のチェックをまとめて外します。\nよろしいですか？')) return;
+        onHits.forEach(function(h){ if(!h.off && uncheckRow(h.row)){ h.off=true; if(h._row) h._row.style.opacity='0.45'; } });
         qsa('button', list).forEach(function(b){ if(!b.disabled){ b.textContent='外しました'; b.disabled=true; b.style.borderColor='#999'; b.style.color='#888'; } });
-        head.textContent='スクリーニング結果：チェック '+checkedRows().length+' 件中、要確認 '+screenHits.length+' 件（すべて除外済み）';
-        setStatus('要確認の '+screenHits.length+' 件をチェックから外しました。現在のチェックは '+checkedRows().length+' 件です。');
+        head.textContent=screenHead('（すべて除外済み）');
+        setStatus('要確認の '+onHits.length+' 件をチェックから外しました。現在のチェックは '+checkedRows().length+' 件です。');
       };
       foot.appendChild(allOff);
     }
@@ -3497,7 +3511,7 @@ window.__SF_EN_BY_TOOL__ = true;
     cl.onclick=function(){ screenBox.style.display='none'; };
     foot.appendChild(cl);
     screenBox.appendChild(foot);
-    setStatus('スクリーニング：チェック '+total+' 件中 '+screenHits.length+' 件が要確認です。行をクリックすると該当者までスクロールします。');
+    setStatus('スクリーニング：対象 '+total+' 件、自動で外した人 '+(screenHits.length-onHits.length)+' 件'+(onHits.length?'、チェック中の要確認 '+onHits.length+' 件':'')+'。行をクリックすると該当者までスクロールします。');
   }
   function setStatus(t){ if(statusEl) statusEl.textContent=t; }
   /* v2.1: 送信の進捗。分母はチェック（承認）した人数。送信中だけ表示する。 */
@@ -5866,7 +5880,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.2｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.3｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
