@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      13.1.0
+// @version      13.2.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='13.1';   /* build.py が差し込む */
+  var VER='13.2';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='13.1';
+  var VER='13.2';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2987,7 +2987,7 @@ window.__SF_EN_BY_TOOL__ = true;
       template: tplSel.value,
       templateText: tplSel.options[tplSel.selectedIndex] ? tplSel.options[tplSel.selectedIndex].textContent : '',
       count: numIn ? (parseInt(numIn.value,10)||0) : 0,
-      perks: selectedPerks(),
+      perks: selectedPerks(), perksSet: true,
       sex: readCondAny().sex, lo: readCondAny().lo, hi: readCondAny().hi
     };
   }
@@ -3016,7 +3016,7 @@ window.__SF_EN_BY_TOOL__ = true;
     applyTpl(c);
     if(c.count && numIn) numIn.value=c.count;
     if(c.sex!=null){ setCondEverywhere({sex:c.sex, lo:c.lo, hi:c.hi}); if(!quiet){ try{ fireCond(); }catch(e){} } }
-    if(!(c.perks && c.perks.length)) return;   /* v7.9: 特典が保存されていないプリセットでは、今のチェックを外さない */
+    if(!c.perksSet && !(c.perks && c.perks.length)) return;   /* v7.9: 特典が保存されていないプリセットでは、今のチェックを外さない */
     var set={}; (c.perks||[]).forEach(function(p){ set[p]=1; });
     qsa('.ensbaPerk', panel).forEach(function(cb){ cb.checked = !!set[cb.value]; });
   }
@@ -3032,7 +3032,7 @@ window.__SF_EN_BY_TOOL__ = true;
   function loadLastAll(){ try{ return JSON.parse(localStorage.getItem(ck(LAST_KEY))||'{}'); }catch(e){ return {}; } }
   function loadLast(){
     var all=loadLastAll(), l=all[mode]||null;
-    if(all._preset!=null){ l=Object.assign({}, l||{}, {presetName:all._preset, _own:!!all[mode]}); }
+    if(all._preset!=null){ l=Object.assign({}, l||{}, {presetName:all._preset, _own:!!(all[mode] && (all[mode].presetName||'')===all._preset)}); }
     else if(l){ l=Object.assign({}, l, {_own:true}); }
     return l;
   }
@@ -3058,7 +3058,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.1');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.2');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3105,6 +3105,7 @@ window.__SF_EN_BY_TOOL__ = true;
       +' <span style="font-size:11px">年齢</span> <input type="number" id="sbLo" value="20" style="width:50px;padding:3px">〜<input type="number" id="sbHi" value="29" style="width:50px;padding:3px">'
       +' <button id="sbGo" style="padding:5px 14px;background:#e8500e;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer">サイト全体へ反映</button>'
       +' <button id="sbSave" title="いま選んでいる社名のプリセットに、この条件などを上書き保存します" style="padding:5px 10px;background:#fff;color:#005bac;border:1px solid #005bac;border-radius:4px;font-weight:bold;cursor:pointer">上書き保存</button>'
+      +' <button id="sbSaveNew" title="今の条件を、別の名前のプリセットとして追加します（元のプリセットは残ります）" style="padding:5px 10px;background:#0b8a5b;color:#fff;border:1px solid #0b8a5b;border-radius:4px;font-weight:bold;cursor:pointer">＋ 別名で追加</button>'
       +'<span id="sbNote" style="font-size:10px;color:#8a7a55"></span></div>'
       +'<div id="sbResult" style="margin-top:6px;font-size:13px;font-weight:bold;color:#0b8a5b;min-height:18px;line-height:1.6"></div>';
     sendWrap.appendChild(condBar);
@@ -3120,6 +3121,19 @@ window.__SF_EN_BY_TOOL__ = true;
         var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
         var c=readCondAny();
         setStatus('「'+dispPreset(name)+'」に上書き保存しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳）');
+      };
+      /* v13.2: 別名で追加＝同じ会社でも拠点ごとに複数のプリセットを持てる */
+      var sn=document.getElementById('sbSaveNew');
+      if(sn) sn.onclick=function(){
+        var cur=(presetSel && presetSel.value)||'';
+        var name=prompt('追加するプリセットの名前を入力してください（例：インターコスモス_名古屋）', maskOn()?'':cur);
+        name=(name||'').trim(); if(!name) return;
+        var ps=loadPresets();
+        if(Object.prototype.hasOwnProperty.call(ps,name)){ alert('「'+dispPreset(name)+'」はすでにあります。別の名前にするか、「上書き保存」を使ってください。'); return; }
+        ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
+        try{ fireCond(); }catch(e){}
+        var c=readCondAny();
+        setStatus('プリセット「'+dispPreset(name)+'」を追加しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳）');
       };
       if(!go) return;
       if(!condChangeLink()){
@@ -3145,7 +3159,7 @@ window.__SF_EN_BY_TOOL__ = true;
     /* プリセット行 */
     var rp=el('div','margin-bottom:8px;padding:6px;background:#f0f4f8;border-radius:4px');
     rp.appendChild(el('span','font-weight:bold','プリセット：'));
-    presetSel=el('select','max-width:200px;padding:3px'); rp.appendChild(presetSel);
+    presetSel=el('select','max-width:300px;padding:3px'); rp.appendChild(presetSel);
     presetSel.addEventListener('change', function(){
       var ps0=loadPresets();
       if(presetSel.value && ps0[presetSel.value]){ applyConfig(ps0[presetSel.value], presetSel.value); }
@@ -3177,8 +3191,8 @@ window.__SF_EN_BY_TOOL__ = true;
     saveBtn.onclick=function(){ var name=prompt('プリセット名を入力（同名は上書き）', presetSel.value||''); if(!name) return; var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); };
     rp.appendChild(saveBtn); saveBtn.style.display='none';
     var delBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','削除');
-    delBtn.onclick=function(){ if(!presetSel.value) return; if(!confirm('プリセット「'+dispPreset(presetSel.value)+'」を削除しますか？')) return; var ps=loadPresets(); delete ps[presetSel.value]; savePresets(ps); refreshPresetList(); saveLast(); };
-    rp.appendChild(delBtn); delBtn.style.display='none';
+    delBtn.onclick=function(){ if(!presetSel.value) return; if(!confirm('プリセット「'+dispPreset(presetSel.value)+'」を削除しますか？')) return; var ps=loadPresets(); delete ps[presetSel.value]; savePresets(ps); refreshPresetList(); saveLast(); drawGuard(); };
+    rp.appendChild(delBtn);   /* v13.2: 複数持てるようにしたので削除も出す */
     var maskBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer;border-radius:10px');
     function paintMask(){ var on=maskOn(); maskBtn.textContent=on?'🙈 社名を隠す中':'👁 社名表示中'; maskBtn.style.background=on?'#005bac':'#eee'; maskBtn.style.color=on?'#fff':'#555'; maskBtn.style.border='1px solid '+(on?'#005bac':'#ccc'); }
     maskBtn.title='画面共有のとき、プリセット名（社名）を「候補1」などに置き換えます';
@@ -3194,6 +3208,8 @@ window.__SF_EN_BY_TOOL__ = true;
     var tplFold=el('details','margin-bottom:8px;padding:6px 8px;border:2px solid '+M.color+';border-radius:6px;background:#fff');
     tplFold.open=(mode==='rescout'); /* v13.1: 送信済みリスト（再スカウト）では開いた状態、検索結果・検討人材リストではたたむ */
     var tplSum=el('summary','cursor:pointer;font-weight:bold;font-size:13px;color:'+M.color,'✉ 送るスカウト文面（テンプレート）と特典を選ぶ');
+    tplFold.id='ensbaTplFold';
+    if(mode==='search') tplFold.style.display='none'; /* v13.2: 検索結果では欄を出さない。変えたいときは「送信先の確認」の「変更」から開く */
     tplFold.appendChild(tplSum);
     var r1=el('div','margin:6px 0 8px');
     r1.appendChild(el('span','font-weight:bold','テンプレート：'));
@@ -3213,7 +3229,7 @@ window.__SF_EN_BY_TOOL__ = true;
         var w=el('label','display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;border:1px solid #cfd8e3;border-radius:4px;padding:2px 8px;background:#f7fafd');
         var cb=el('input'); cb.type='checkbox'; cb.className='ensbaPerk'; cb.value=lab; cb.style.margin='0 4px 0 0';
         var paint=function(){ w.style.background=cb.checked?M.color:'#f7fafd'; w.style.color=cb.checked?'#fff':''; w.style.fontWeight=cb.checked?'bold':''; };
-        cb.addEventListener('change', function(){ saveLast(); paint(); }); setTimeout(paint,800); setInterval(paint,1500); /* v12.8: 選んだ特典は色を付ける */
+        cb.addEventListener('change', function(){ saveLast(); paint(); drawGuard(); }); setTimeout(paint,800); setInterval(paint,1500); /* v12.8: 選んだ特典は色を付ける */
         w.appendChild(cb); w.appendChild(document.createTextNode(lab));
         items.appendChild(w);
       });
@@ -3562,7 +3578,14 @@ window.__SF_EN_BY_TOOL__ = true;
     box.innerHTML='<b>送信先の確認</b>　この画面の会社：<b>'+(g.comp||'（読み取れません）')+'</b>'
       +'　／　プリセット：'+(g.preset||'未選択')
       +'　／　テンプレート：'+(g.tpl||'未選択')
+      +(mode==='search'?'　／　特典：'+(selectedPerks().join('・')||'なし')+'　<a href="#" id="ensbaTplChg" style="color:#005bac;text-decoration:underline">変更</a>':'')
       +(g.bad?'<br><b>社名と一致していません。別の会社あての文面になっていないか確認してください。</b>':'');
+    var chg=document.getElementById('ensbaTplChg');
+    if(chg) chg.onclick=function(ev){
+      ev.preventDefault();
+      var f=document.getElementById('ensbaTplFold'); if(!f) return;
+      var show=(f.style.display==='none'); f.style.display=show?'':'none'; f.open=show;
+    };
   }
 
   /* v6.4: ext に {url,no,sum} の配列を渡すと、画面の行ではなくその人たちを対象にする（抽出タブから） */
@@ -5843,7 +5866,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.1｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.2｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
