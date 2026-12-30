@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         【Chrome用】スカウト統合ツール v11.0
 // @namespace    co-llabo.scout-all
-// @version      13.4.0
+// @version      13.5.0
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scout-full/main/scout_all_chrome.user.js
 // @description  エン転職・エン転職ダイレクト・マイナビ転職・dodaダイレクトの絞り込みと、エン転職の候補者抽出・一括スカウト・レポートを1本にまとめた版。EdgeでもChromeでも同じファイルを使う。マイナビは全ページ抽出・配信連携・保存リスト画面・全ページ集計に対応。社名を隠すモードは4媒体共通。
@@ -835,7 +835,7 @@ window.__SF_EN_BY_TOOL__ = true;
   }
 
   /* ---------- 状態 ---------- */
-  var VER='13.4';   /* build.py が差し込む */
+  var VER='13.5';   /* build.py が差し込む */
   var LAST_KEY='scoutFilterCond_'+ADP.site;
   var LIST=[], VIEW=[], logEl=null, panel=null;
 
@@ -2321,7 +2321,7 @@ window.__SF_EN_BY_TOOL__ = true;
   "use strict";
   /* v4.2: 旧バージョンが二重に入っていると古い画面が先に出てしまうため、
      先に起動したものがいたら後から動くほうは何もしない。コンソールに警告を出す。 */
-  var VER='13.4';
+  var VER='13.5';
   if(window.__EN_SCOUT_ALL_VER__){
     console.warn('[エン転職スカウト統合ツール] すでに v'+window.__EN_SCOUT_ALL_VER__+' が動いています。v'+VER+' は起動しません。Tampermonkeyの一覧で古いバージョンを削除してください。');
     return;
@@ -2366,8 +2366,24 @@ window.__SF_EN_BY_TOOL__ = true;
     if(!a||!b||!c) return null;
     var lo=parseInt(b.value,10); if(isNaN(lo)||lo<0) lo=0;
     var hi=parseInt(c.value,10); if(isNaN(hi)||hi<=0) hi=99;
-    return { sex:a.value||'指定なし', lo:lo, hi:hi };
+    var o={ sex:a.value||'指定なし', lo:lo, hi:hi };
+    if(src==='sb' && g('sbSal')) o.sal=salNorm(g('sbSal').value);
+    return o;
   }
+  /* v13.5: 年収の上限（万円）。空欄なら '' ＝見ない */
+  function salNorm(v){ var n=parseInt(v,10); return (isNaN(n)||n<=0)?'':n; }
+  function condSal(){
+    var e=document.getElementById('sbSal');
+    if(e) return salNorm(e.value);
+    var st=loadCondStore(); return salNorm(st&&st.sal);
+  }
+  /* 現年収を読む。範囲表記（301〜350万円）は下限。希望年収は見ない。読めなければ -1 */
+  function salOfText(t){
+    t=String(t||'').replace(/\s+/g,' ').replace(/(\d),(?=\d{3})/g,'$1');
+    var m=t.match(/(?<!希望)(?:現在の|直近の|現)?年収\s*[:：]?\s*(\d{2,4})\s*(?:万円)?\s*(?:[～〜~\-－]\s*\d{2,4}\s*)?万円/);
+    return m?parseInt(m[1],10):-1;
+  }
+  function salOver(v){ var mx=condSal(); return mx!=='' && v!=null && v>=0 && v>mx; }
   function readCondAny(){
     return readCondFrom('sb')||readCondFrom('qk')||readCondFrom('fd')||loadCondStore()||{sex:'指定なし',lo:20,hi:29};
   }
@@ -2383,7 +2399,9 @@ window.__SF_EN_BY_TOOL__ = true;
       if(b) b.value=lo;
       if(d) d.value=hi;
     });
-    try{ localStorage.setItem(ck(COND_KEY), JSON.stringify({sex:sex,lo:lo,hi:hi})); }catch(e){}
+    var se=document.getElementById('sbSal'), sal=('sal' in c)?salNorm(c.sal):condSal();
+    if(se) se.value=sal;
+    try{ localStorage.setItem(ck(COND_KEY), JSON.stringify({sex:sex,lo:lo,hi:hi,sal:sal})); }catch(e){}
     updateGoLabel();
   }
   function updateGoLabel(){
@@ -2401,17 +2419,18 @@ window.__SF_EN_BY_TOOL__ = true;
     var r;
     try{ r=screenCondFilter(c.sex, c.lo, c.hi); }catch(e){ r=null; }
     if(!r || !r.total){ condNoteAll('この画面に一覧が見つかりませんでした'); return; }
-    var label=(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳';
+    var label=(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳'+salLabel();
     var pn=(presetSel && presetSel.value)?('プリセット「'+dispPreset(presetSel.value)+'」　'):'';
     var ctxT=0; try{ if(mode==='search'){ var cx=currentSearchCtx(); if(cx && cx.ok) ctxT=cx.total; } }catch(e){}
     var st0={pageOnly:true, total:ctxT, matched:r.shown, shown:r.shown, hidden:r.hidden, page:currentPageNo(), preset:(presetSel && presetSel.value)||'', label:label.replace(/\s+/g,'')};
     screenStat(st0);
     try{ localStorage.setItem(ck('enScoutAllCondScr'),'1'); }catch(e){}
     var rs=document.getElementById('sbResult');
-    if(rs){ rs.textContent='絞り込み　'+((presetSel && presetSel.value)?(dispPreset(presetSel.value)+'　'):'')+r.shown+'/'+r.total+'名　'+label.replace(/\s+/g,''); rs.style.color=r.shown?'#0b8a5b':'#c0392b'; }
+    if(rs){ rs.textContent='絞り込み　'+((presetSel && presetSel.value)?(dispPreset(presetSel.value)+'　'):'')+r.shown+'/'+r.total+'名　'+label.replace(/\s+/g,'')+(r.cutSal?('（年収で除外 '+r.cutSal+'名）'):'')+(r.noSal?('（年収の記載なし '+r.noSal+'名は残しています）'):''); rs.style.color=r.shown?'#0b8a5b':'#c0392b'; }
     condNoteAll('');
     try{ updateCount(); }catch(e){}
   }
+  function salLabel(){ var v=condSal(); return v===''?'':('・年収'+v+'万円以下'); }
   function onCondChanged(src){
     var c=readCondFrom(src); if(!c) return;
     setCondEverywhere(c);
@@ -2993,7 +3012,7 @@ window.__SF_EN_BY_TOOL__ = true;
       templateText: tplSel.options[tplSel.selectedIndex] ? tplSel.options[tplSel.selectedIndex].textContent : '',
       count: numIn ? (parseInt(numIn.value,10)||0) : 0,
       perks: selectedPerks(), perksSet: true,
-      sex: readCondAny().sex, lo: readCondAny().lo, hi: readCondAny().hi
+      sex: readCondAny().sex, lo: readCondAny().lo, hi: readCondAny().hi, sal: condSal()
     };
   }
   function findCondFor(name){
@@ -3020,7 +3039,7 @@ window.__SF_EN_BY_TOOL__ = true;
     }
     applyTpl(c);
     if(c.count && numIn) numIn.value=c.count;
-    if(c.sex!=null){ setCondEverywhere({sex:c.sex, lo:c.lo, hi:c.hi}); if(!quiet){ try{ fireCond(); }catch(e){} } }
+    if(c.sex!=null){ setCondEverywhere({sex:c.sex, lo:c.lo, hi:c.hi, sal:(c.sal==null?'':c.sal)}); if(!quiet){ try{ fireCond(); }catch(e){} } }
     if(!c.perksSet && !(c.perks && c.perks.length)) return;   /* v7.9: 特典が保存されていないプリセットでは、今のチェックを外さない */
     var set={}; (c.perks||[]).forEach(function(p){ set[p]=1; });
     qsa('.ensbaPerk', panel).forEach(function(cb){ cb.checked = !!set[cb.value]; });
@@ -3055,6 +3074,7 @@ window.__SF_EN_BY_TOOL__ = true;
   /* ===== UI ===== */
   function el(tag, css, txt){ var e=document.createElement(tag); if(css)e.style.cssText=css; if(txt!=null)e.textContent=txt; return e; }
   var reloadTemplates=function(){};
+  var syncPreName=function(){};
   var panel, statusEl, tplSel, numIn, frame, nextBtn, presetSel, previewBox, screenBox;
   var previewHead, previewGo;
   var pending = [];   /* プレビュー中の送信候補（p.on = 送信対象かどうか） */
@@ -3063,7 +3083,7 @@ window.__SF_EN_BY_TOOL__ = true;
     panel.id='enScoutBulkAllPanel';
     var head=el('div','background:'+M.color+';color:#fff;padding:8px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;cursor:move');
     head.id='ensbaHead';
-    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.4');
+    var title=el('span','font-size:12px','エン転職 スカウト統合ツール v13.5');
     title.id='ensbaTitle';
     head.appendChild(title);
     var btns=el('div','display:flex;gap:10px;align-items:center');
@@ -3108,38 +3128,20 @@ window.__SF_EN_BY_TOOL__ = true;
       +'<b style="font-size:11px">対象の絞り込み</b>'
       +' <span style="font-size:11px">性別</span> <select id="sbSex" style="padding:3px"><option>指定なし</option><option>男性</option><option>女性</option></select>'
       +' <span style="font-size:11px">年齢</span> <input type="number" id="sbLo" value="20" style="width:50px;padding:3px">〜<input type="number" id="sbHi" value="29" style="width:50px;padding:3px">'
+      +' <span style="font-size:11px">年収</span> <input type="number" id="sbSal" placeholder="―" step="10" min="0" title="この上限を超える人を画面から隠します。空欄なら年収は見ません" style="width:60px;padding:3px"><span style="font-size:11px">万円以下</span>'
       +' <button id="sbGo" style="padding:5px 14px;background:#e8500e;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer">サイト全体へ反映</button>'
-      +' <button id="sbSave" title="いま選んでいる社名のプリセットに、この条件などを上書き保存します" style="padding:5px 10px;background:#fff;color:#005bac;border:1px solid #005bac;border-radius:4px;font-weight:bold;cursor:pointer">上書き保存</button>'
-      +' <button id="sbSaveNew" title="今の条件を、別の名前のプリセットとして追加します（元のプリセットは残ります）" style="padding:5px 10px;background:#0b8a5b;color:#fff;border:1px solid #0b8a5b;border-radius:4px;font-weight:bold;cursor:pointer">＋ 別名で追加</button>'
       +'<span id="sbNote" style="font-size:10px;color:#8a7a55"></span></div>'
       +'<div id="sbResult" style="margin-top:6px;font-size:13px;font-weight:bold;color:#0b8a5b;min-height:18px;line-height:1.6"></div>';
     sendWrap.appendChild(condBar);
     setTimeout(function(){
       var go=document.getElementById('sbGo'), note=document.getElementById('sbNote');
       wireCond('sb', true);
+      var sb5=document.getElementById('sbSal');
+      if(sb5){
+        sb5.addEventListener('change', function(){ onCondChanged('sb'); });
+        sb5.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); onCondChanged('sb'); } });
+      }
       updateGoLabel();
-      /* v9.8: 上書き保存＝いま選んでいる社名のプリセットに現在の設定を保存 */
-      var sv=document.getElementById('sbSave');
-      if(sv) sv.onclick=function(){
-        var name=presetSel && presetSel.value;
-        if(!name){ name=prompt('保存する社名（プリセット名）を入力してください',''); if(!name) return; }
-        var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
-        var c=readCondAny();
-        setStatus('「'+dispPreset(name)+'」に上書き保存しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳）');
-      };
-      /* v13.2: 別名で追加＝同じ会社でも拠点ごとに複数のプリセットを持てる */
-      var sn=document.getElementById('sbSaveNew');
-      if(sn) sn.onclick=function(){
-        var cur=(presetSel && presetSel.value)||'';
-        var name=prompt('追加するプリセットの名前を入力してください（例：インターコスモス_名古屋）', maskOn()?'':cur);
-        name=(name||'').trim(); if(!name) return;
-        var ps=loadPresets();
-        if(Object.prototype.hasOwnProperty.call(ps,name)){ alert('「'+dispPreset(name)+'」はすでにあります。別の名前にするか、「上書き保存」を使ってください。'); return; }
-        ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
-        try{ fireCond(); }catch(e){}
-        var c=readCondAny();
-        setStatus('プリセット「'+dispPreset(name)+'」を追加しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳）');
-      };
       if(!go) return;
       if(!condChangeLink()){
         go.style.display='none';
@@ -3155,7 +3157,7 @@ window.__SF_EN_BY_TOOL__ = true;
         if(!a){ alert('「検索条件の変更」リンクが見つかりませんでした'); return; }
         if(!confirm('エン転職の検索条件そのものを次の内容に変更します。\n\n性別：'+sexName
           +'\n年齢：'+(lo?lo+'歳':'指定なし')+' 〜 '+(hi?hi+'歳':'指定なし')
-          +'\n\n検索条件の変更画面を経由して自動で送信します。日付種別など他の条件は変更しません。\nページをめくっても条件は続きます。よろしいですか？')) return;
+          +(condSal()!==''?'\n\n年収の上限はエン転職の検索条件には入りません（各ページの表示で絞り込みます）。':'')+'\n\n検索条件の変更画面を経由して自動で送信します。日付種別など他の条件は変更しません。\nページをめくっても条件は続きます。よろしいですか？')) return;
         try{ localStorage.setItem(COND_PENDING_KEY, JSON.stringify({sex:sv, lo:String(lo), hi:String(hi), ts:Date.now()})); }catch(e){}
         setStatus('検索条件の変更画面へ移動しています…');
         location.href=a.href;
@@ -3164,7 +3166,7 @@ window.__SF_EN_BY_TOOL__ = true;
     /* プリセット行 */
     var rp=el('div','margin-bottom:8px;padding:6px;background:#f0f4f8;border-radius:4px');
     rp.appendChild(el('span','font-weight:bold','プリセット：'));
-    presetSel=el('select','max-width:300px;padding:3px'); rp.appendChild(presetSel);
+    presetSel=el('select','max-width:260px;padding:4px'); rp.appendChild(presetSel);
     presetSel.addEventListener('change', function(){
       var ps0=loadPresets();
       if(presetSel.value && ps0[presetSel.value]){ applyConfig(ps0[presetSel.value], presetSel.value); }
@@ -3192,16 +3194,39 @@ window.__SF_EN_BY_TOOL__ = true;
       try{ cb.checked=(localStorage.getItem('enScoutAllSiteOn')==='1'); }catch(e){ cb.checked=false; }
       cb.onchange=function(){ try{ localStorage.setItem('enScoutAllSiteOn', cb.checked?'1':'0'); }catch(e){} };
     },0);
-    var saveBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','現状を保存');
-    saveBtn.onclick=function(){ var name=prompt('プリセット名を入力（同名は上書き）', presetSel.value||''); if(!name) return; var ps=loadPresets(); ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); };
-    rp.appendChild(saveBtn); saveBtn.style.display='none';
+    /* v13.5: マイナビと同じ形。名前の欄を変えて「保存」で追加、同じ名前なら上書き */
+    rp.style.display='flex'; rp.style.flexWrap='wrap'; rp.style.alignItems='center'; rp.style.gap='6px';
+    var nameIn=el('input','flex:1 1 150px;min-width:120px;padding:4px'); nameIn.type='text'; nameIn.id='ensbaPreName';
+    nameIn.placeholder='名前（例：インターコスモス_名古屋）';
+    var saveBtn=el('button','padding:4px 10px;cursor:pointer;background:#55606b;color:#fff;border:none;border-radius:4px;font-weight:bold','保存');
+    saveBtn.id='ensbaPreSave';
+    function preName(){ return nameIn.value.trim() || presetSel.value || ''; }
+    function paintSave(){ var n=preName(); saveBtn.textContent=!n?'保存':(Object.prototype.hasOwnProperty.call(loadPresets(),n)?'上書き保存':'新しく保存'); }
+    syncPreName=function(){
+      if(nameIn.dataset.sync!==presetSel.value || maskOn()!==(nameIn.dataset.mask==='1')){
+        nameIn.dataset.sync=presetSel.value; nameIn.dataset.mask=maskOn()?'1':'0';
+        nameIn.value=maskOn()?'':presetSel.value;
+      }
+      paintSave();
+    };
+    nameIn.addEventListener('input', paintSave);
+    saveBtn.onclick=function(){
+      var name=preName(); if(!name){ setStatus('プリセットの名前を入力してから「保存」を押してください'); nameIn.focus(); return; }
+      var ps=loadPresets(), had=Object.prototype.hasOwnProperty.call(ps,name);
+      if(had && name!==presetSel.value && !confirm('「'+dispPreset(name)+'」はすでにあります。今の条件で上書きしますか？')) return;
+      ps[name]=currentConfig(); savePresets(ps); refreshPresetList(); presetSel.value=name; saveLast(); drawGuard();
+      try{ fireCond(); }catch(e){}
+      var c=readCondAny();
+      setStatus('プリセット「'+dispPreset(name)+'」を'+(had?'上書き保存':'追加')+'しました（'+(c.sex==='指定なし'?'性別不問':c.sex)+' '+c.lo+'〜'+c.hi+'歳'+salLabel()+'）');
+    };
+    rp.appendChild(nameIn); rp.appendChild(saveBtn);
     var delBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer','削除');
     delBtn.onclick=function(){ if(!presetSel.value) return; if(!confirm('プリセット「'+dispPreset(presetSel.value)+'」を削除しますか？')) return; var ps=loadPresets(); delete ps[presetSel.value]; savePresets(ps); refreshPresetList(); saveLast(); drawGuard(); };
     rp.appendChild(delBtn);   /* v13.2: 複数持てるようにしたので削除も出す */
     var maskBtn=el('button','padding:3px 8px;margin-left:4px;cursor:pointer;border-radius:10px');
     function paintMask(){ var on=maskOn(); maskBtn.textContent=on?'🙈 社名を隠す中':'👁 社名表示中'; maskBtn.style.background=on?'#005bac':'#eee'; maskBtn.style.color=on?'#fff':'#555'; maskBtn.style.border='1px solid '+(on?'#005bac':'#ccc'); }
     maskBtn.title='画面共有のとき、プリセット名（社名）を「候補1」などに置き換えます';
-    maskBtn.onclick=function(){ var v=presetSel.value; try{ localStorage.setItem(MASK_KEY2, maskOn()?'0':'1'); }catch(e){} refreshPresetList(); presetSel.value=v; paintMask(); };
+    maskBtn.onclick=function(){ var v=presetSel.value; try{ localStorage.setItem(MASK_KEY2, maskOn()?'0':'1'); }catch(e){} refreshPresetList(); presetSel.value=v; paintMask(); syncPreName(); };
     paintMask();
     rp.appendChild(maskBtn); maskBtn.style.display='none';
     sendWrap.appendChild(rp);
@@ -3450,7 +3475,7 @@ window.__SF_EN_BY_TOOL__ = true;
     if(c('both')) parts.push('両方に該当 '+c('both'));
     var hid=getRows().length-sendRows().length;
     return 'スクリーニング結果：対象 '+checkedRows().length+' 件／自動で外した人 '+au.length+' 件'+(parts.length?'（'+parts.join('・')+'）':'')
-      +(ck2?'／チェック中の要確認 '+ck2+' 件':'')+(hid>0?'／年齢・性別などの条件外 '+hid+' 名':'')+(note||'');
+      +(ck2?'／チェック中の要確認 '+ck2+' 件':'')+(hid>0?'／年齢・性別・年収などの条件外 '+hid+' 名':'')+(note||'');
   }
   function renderScreen(total){
     ensureVisible();
@@ -3596,6 +3621,7 @@ window.__SF_EN_BY_TOOL__ = true;
     return {comp:comp, preset:preset, tpl:tplText, okP:okP, okT:okT, bad:(okP===false || okT===false)};
   }
   function drawGuard(){
+    try{ syncPreName(); }catch(e){}
     var box=document.getElementById('ensbaGuard'); if(!box) return;
     var g=guardState();
     box.style.padding='6px 8px';
@@ -4600,7 +4626,7 @@ window.__SF_EN_BY_TOOL__ = true;
   var SCREEN_COND=false;
   function screenCondFilter(sex, lo, hi){
     var rows=(M && M.rows)?M.rows():[];
-    var shown=0, hidden=0;
+    var shown=0, hidden=0, cutSal=0, noSal=0, mx=condSal();
     rows.forEach(function(row){
       var t=((row.innerText||row.textContent||'')+'').replace(/\s+/g,' ');
       var am=t.match(/(\d{1,2})\s*歳/);
@@ -4609,17 +4635,37 @@ window.__SF_EN_BY_TOOL__ = true;
       var ok=true;
       if(sex && sex!=='指定なし' && sx && sx!==sex) ok=false;
       if(!isNaN(age) && (age<lo || age>hi)) ok=false;
+      var sal=(mx==='')?-1:salOfText(t);
+      if(ok && salOver(sal)){ ok=false; cutSal++; }
+      var none=(ok && mx!=='' && sal<0); if(none) noSal++;
+      markNoSal(row, none);
       if(ok){ row.style.display=''; shown++; return; }
       row.style.display='none'; hidden++;
       var c=(M && M.nativeCb)?M.nativeCb(row):null;
       if(c && c.checked && !c.disabled) c.click();
     });
     SCREEN_COND=(hidden>0);
-    return {total:rows.length, shown:shown, hidden:hidden};
+    return {total:rows.length, shown:shown, hidden:hidden, cutSal:cutSal, noSal:noSal};
+  }
+  /* v13.5: 年収の上限を入れたとき、記載がない人は残して青い目印だけ付ける（チェックは入れてよい） */
+  function markNoSal(row, on){
+    try{
+      var t=row.querySelector('.ensbaSalTag');
+      if(!on){ if(t) t.remove(); return; }
+      if(t) return;
+      if(!document.getElementById('ensbaSalCss')){
+        var st=document.createElement('style'); st.id='ensbaSalCss';
+        st.textContent='.ensbaSalTag::before{content:"年収の記載なし"}';
+        (document.head||document.documentElement).appendChild(st);
+      }
+      t=document.createElement('span'); t.className='ensbaSalTag';
+      t.style.cssText='display:table;background:#1565c0;color:#fff;font-size:14px;font-weight:bold;padding:3px 12px;border-radius:4px;margin:2px 0 6px;font-family:sans-serif;line-height:1.4;white-space:normal';
+      var td=row.querySelector('td.profile')||row; td.insertBefore(t, td.firstChild);
+    }catch(e){}
   }
   function screenCondClear(){
     var rows=(M && M.rows)?M.rows():[];
-    rows.forEach(function(row){ row.style.display=''; });
+    rows.forEach(function(row){ row.style.display=''; markNoSal(row,false); });
     SCREEN_COND=false;
     try{ localStorage.setItem(ck('enScoutAllCondScr'),'0'); }catch(e){}
     screenStat(null);
@@ -4888,6 +4934,7 @@ window.__SF_EN_BY_TOOL__ = true;
         var t=r.text||'';
         if(c.sex!=='指定なし' && r.sex && r.sex!==c.sex){ cutSex++; return false; }
         if(r.age!=null && (r.age<c.lo || r.age>c.hi)){ cutAge++; return false; }
+        if(salOver(salOfText(t))) return false;
         if(c.kw.length && !c.kw.some(function(k){ return t.indexOf(k)>-1; })){ cutKw++; return false; }
         if(c.ng.length && c.ng.some(function(k){ return t.indexOf(k)>-1; })){ cutNg++; return false; }
         if(c.pref.length && !c.pref.some(function(k){ return String(r.addr||'').indexOf(k)>-1; })){ cutPref++; return false; }
@@ -5573,7 +5620,7 @@ window.__SF_EN_BY_TOOL__ = true;
       /* ---- 絞り込みと並べ替えをまとめて反映 ---- */
       function applyAll(quiet){
         var cfg2=readCfg(); saveFindCur(cfg2);
-        FIND_BASE=applyFindFilter(FIND_RAW, cfg2);
+        FIND_BASE=applyFindFilter(FIND_RAW, cfg2).filter(function(r){ return !salOver(r.inc); });
         var mode2=cfg2.forMode||FOR_MODES[0], act=cfg2.forAct||FOR_ACTS[1], nFor=0;
         FIND_BASE.forEach(function(r){ r.noCheck=false; });
         if(mode2!==FOR_MODES[0]){
@@ -5897,7 +5944,7 @@ window.__SF_EN_BY_TOOL__ = true;
     startHiddenWatch();
     try{ if(localStorage.getItem(ck('enScoutAllCondScr'))==='1' && (mode==='search'||mode==='folder'||mode==='rescout')) setTimeout(function(){ try{ fireCond(); }catch(e){} }, 400); }catch(e){}
     var titleEl=document.getElementById('ensbaTitle');
-    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.4｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
+    if(titleEl) titleEl.textContent='エン転職 統合ツール v13.5｜'+M.label+'（'+currentPageNo()+'ページ目 / 表示 '+getRows().length+' 件）';
     setMinimized(loadMin());
     hidePanel();
     if(last && !autoPreset){
